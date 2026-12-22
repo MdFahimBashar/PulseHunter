@@ -1,6 +1,10 @@
 # Project Status
 
-## Current state
+## Operations release · December 2026
+
+The recovery console is a local evaluation build on feature/autonomous-recovery. See [the inventory and test evidence](docs/verification.md), [operator guide](docs/operations.md), [security boundaries](SECURITY.md) and [continuation notes](PROGRESS.md). The following record describes the historical validation lab.
+
+## Validation lab history
 
 The end-to-end MVP is implemented with three standalone simulators and a
 physical Windows host agent. PulseHunter reserves networked devices, dispatches
