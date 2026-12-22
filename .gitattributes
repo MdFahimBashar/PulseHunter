@@ -14,3 +14,7 @@
 
 # Preserve measured evidence bytes and provenance hashes across checkout platforms.
 docs/benchmarks/** -text -whitespace linguist-generated=true
+
+# Vite bundles are generated from frontend/src.
+src/pulsehunter/static/console/assets/** linguist-generated=true -whitespace
+*.woff2 binary

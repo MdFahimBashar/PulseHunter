@@ -56,3 +56,9 @@ debug/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+node_modules/
+playwright-report/
+test-results/
+*.sqlite3-*
+.console/
