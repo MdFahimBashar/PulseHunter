@@ -1,0 +1,24 @@
+name: pulsehunter-console
+services:
+  console:
+    build:
+      context: .
+      target: runtime
+    command: ["uvicorn", "pulsehunter.operations.demo:app", "--host", "0.0.0.0", "--port", "8765", "--no-access-log"]
+    init: true
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - console-data:/home/pulsehunter/.console
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/', timeout=3).read()"]
+      interval: 10s
+      timeout: 4s
+      retries: 10
+volumes:
+  console-data:

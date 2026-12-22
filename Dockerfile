@@ -33,6 +33,8 @@ RUN python -m pip install /wheels/*.whl \
 COPY alembic.ini ./alembic.ini
 COPY alembic ./alembic
 
+RUN install -d -o pulsehunter -g pulsehunter /home/pulsehunter/.console
+
 USER pulsehunter
 
 EXPOSE 8000 9000
