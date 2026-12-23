@@ -10,7 +10,7 @@ A warehouse computer can stay online while its scanner stops responding. PulseHu
 
 **Local evaluation release.** Repairs run on simulated devices. The Windows observer is experimental and read-only. The original distributed validation platform, CI gate and published engineering evidence remain available.
 
-[Demo walkthrough](docs/operations.md) · [Architecture](docs/operations-architecture.md) · [Feature inventory and test evidence](docs/verification.md) · [Security](SECURITY.md) · [Original validation lab](VALIDATION.md)
+[Visual studies and controls](docs/design.md) · [Demo walkthrough](docs/operations.md) · [Architecture](docs/operations-architecture.md) · [Feature inventory and test evidence](docs/verification.md) · [Security](SECURITY.md) · [Original validation lab](VALIDATION.md)
 
 ## Run the console
 
@@ -24,6 +24,14 @@ python -m pulsehunter.operations.api --demo
 ```
 
 Alternatively use `docker compose -f compose.console.yaml up --build --wait`. The original lab runs separately on [port 8000](http://127.0.0.1:8000/) with the original Compose file.
+
+To run the second draft alongside another local instance, use a separate checkout and `python -m pulsehunter.operations.api --demo --port 8766`. Open [127.0.0.1:8766](http://127.0.0.1:8766/). Keep their SQLite files separate.
+
+## Follow an incident through the fleet
+
+Switch the atlas between health, CPU and memory. Zoom into a site with **+** or open a device directly. Choose **Run scenario → Shared resolver drift → Locate** to see six affected machines across the four sites. The map groups devices by location. It shows no measured packet traffic.
+
+![Six endpoints linked to a resolver incident](docs/images/console/cohort.png)
 
 ## Try the hardest case first
 
@@ -67,6 +75,6 @@ flowchart LR
 
 The console and distributed lab run as independent services. They share reservation, retry, lease and aggregation logic. Only the lab dispatches jobs across the network. The console cannot contact legacy agent callback URLs.
 
-**Local results** include 96 passing Python cases, six additional PostgreSQL concurrency cases and nine Edge journeys. The combined Redis/PostgreSQL test remains unverified on this branch. [Reproduce the checks and browse screenshots](docs/verification.md).
+**Local results** include 113 passing Python cases, six additional PostgreSQL concurrency cases and 16 Edge journeys. The combined Redis/PostgreSQL test remains unverified on this branch. [Reproduce the checks and browse screenshots](docs/verification.md).
 
 Built by **Md Fahim Bashar** · [MIT](LICENSE) · [Development handoff](PROGRESS.md)

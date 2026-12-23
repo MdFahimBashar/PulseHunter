@@ -8,7 +8,7 @@ PulseHunter is an evaluation build. Keep it in a private test environment. Repor
 | Observer console | Distinct operator-supplied bearer keys. Single-use ten-minute invitations and revocable device token digests | Read-only foreground telemetry. No inbound device server. |
 | Original lab | Legacy development network and HTTP callbacks | No authentication or TLS. Registered callback URLs are trusted. Keep it isolated from untrusted registrants and the observer service. |
 
-Administrators issue invitations, revoke devices, edit policies and manage schedules. Operators can run one-time workflows and stop operations. Viewers can read the workspace and query the technician within policy. The employee layout simplifies the current session. It has no separate identity or device authorization boundary.
+Administrators issue invitations, revoke devices, edit policies and manage schedules. Operators can run one-time workflows and stop operations. An Operator or Administrator may confirm that an observed symptom has cleared. Confirmation requires fresh telemetry and the current clearance identifier. It records a human decision without sending a command to the device. Viewers can read the workspace and query the technician within policy. The employee layout simplifies the current session. It has no separate identity or device authorization boundary.
 
 ## Data and transport
 

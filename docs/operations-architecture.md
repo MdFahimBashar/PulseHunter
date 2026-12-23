@@ -30,6 +30,12 @@ flowchart LR
 - `operations/observer.py` collects only typed readings. An enrollment token is redeemed under the writer lock. Only the new random device credential can write subsequent readings for that identity. Revocation removes the credential and records the event. Workflow evaluation on observers uses reported heartbeat, storage headroom and spooler state only.
 - `operations/technician.py` has a provider-independent classifier protocol. Local rules correlate case history, comparisons, performance, prior actions and fleet evidence. Provider output cannot supply an action, target, URL, source code or policy change.
 
+## Job consistency and historical evidence
+
+The original dispatcher selected jobs independently of an earlier workspace snapshot. A submission could therefore run against telemetry from before submission. It also checked suspension only once per batch. The console now supplies a pre-claim callback to `JobExecutor`. Under the same SQLite writer lock as the lease, the callback reads the current revision and reloads evidence on a revision change. It rejects a claim when paused or stopped. The check then runs outside that lock. An in-flight check may complete. Unclaimed jobs retain reservations and attempts for resumption. The PostgreSQL lab supplies no callback.
+
+SQLite schema v2 adds `readiness_archive`. When a completed run falls outside the 50 recent entries, the same transaction moves it to the archive. Pending runs remain in state. Authenticated `GET /api/runs/{run_id}` reads the archive and state in one transaction. The UI accepts only the requested ID. Missing evidence yields an unavailable state with retry. A v1 upgrade can reconstruct an evicted linked demo report only with a matching identifier, dispatch suite, target, terminal job evidence and original critical queue event. Demo reset clears the archive. No automatic retention limit applies to the archive.
+
 ## Incident lifecycle
 
 ```mermaid
@@ -48,7 +54,7 @@ stateDiagram-v2
   RolledBack --> Escalated: no safe alternatives
 ```
 
-Executing, checking and rollback are events inside one local transaction. The worker rechecks device kind, current evidence, liveness, procedure version, exclusivity, stop status and policy level. It snapshots the cohort, exercises a bounded function and runs a separate probe. A failed target restores all affected fixture states. The print probe reads all eight rows of a new binary test raster. The scanner check also replays the dependency chain after reconnection. Physical observers have no action adapter. Escalations remain open for human follow-up.
+Executing, checking and rollback are events inside one local transaction. The worker rechecks device kind, current evidence, liveness, procedure version, exclusivity, stop status and policy level. It snapshots the cohort, exercises a bounded function and runs a separate probe. A failed target restores all affected fixture states. The print probe reads all eight rows of a new binary test raster. The scanner check also replays the dependency chain after reconnection. Physical observers have no action adapter. For observers, `reconciliation.py` distinguishes active symptoms, missing evidence and positive clearance on every reading. It also reconciles older open cases when a workspace opens. A recurrence invalidates the prior clearance token. A fresh positive reading and human confirmation close an observed case as Resolved. Neither that closure nor a healthy reading is a verified repair. Cases missing the original hardware signal provenance may need both battery and WHEA evidence to clear.
 
 ## Operating policy
 
