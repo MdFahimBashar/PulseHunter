@@ -1,80 +1,79 @@
-<img src="frontend/public/mark.svg" alt="PulseHunter" width="48" height="48">
+<p align="center"><img src="frontend/public/mark.svg" width="64" alt=""></p>
+<h1 align="center">PulseHunter</h1>
+<p align="center"><strong>Find the failing device. Test the repair. Keep the evidence.</strong></p>
+<p align="center">
+  <a href="https://github.com/MdFahimBashar/PulseHunter/actions/workflows/console.yml"><img alt="Recovery console checks" src="https://github.com/MdFahimBashar/PulseHunter/actions/workflows/console.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/MdFahimBashar/PulseHunter/actions/workflows/ci.yml"><img alt="Distributed validation checks" src="https://github.com/MdFahimBashar/PulseHunter/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+</p>
+<p align="center">
+  <a href="#run-the-demo">Quick start</a> ·
+  <a href="docs/images/console/walkthrough.webm">23-second walkthrough</a> ·
+  <a href="docs/operations-architecture.md">Architecture</a> ·
+  <a href="VALIDATION.md">Distributed validation</a>
+</p>
 
-# PulseHunter
+[![PulseHunter fleet atlas showing 96 simulated devices across four sites and three incidents awaiting attention](docs/images/console/overview-laptop.png)](docs/images/console/overview.png)
 
-**Autonomous IT recovery, with evidence for every decision.**
+A shipping station can be online while every label sits in a broken print queue. PulseHunter checks each step of the workflow, identifies the failure and records what happened after intervention. A service restart alone cannot close the incident. A fresh test label has to pass.
 
-A warehouse computer can stay online while its scanner stops responding. PulseHunter tests the workflow, identifies the step that failed, checks the device against a healthy baseline and asks for permission to repair it. Recovery requires a fresh functional test. If verification fails, the platform restores the previous virtual state and asks for a new decision.
+The **recovery console** includes 96 simulated devices, four sites and eight fault scenarios. Repairs run only in simulation. A separate **Windows observer** reports real telemetry without accepting repair commands. The **distributed validation lab** runs jobs on networked agents and can gate CI builds.
 
-![PulseHunter fleet overview with a simulated organization, four sites and verified incidents](docs/images/console/overview.png)
+## Run the demo
 
-**Local evaluation release.** Repairs run on simulated devices. The Windows observer is experimental and read-only. The original distributed validation platform, CI gate and published engineering evidence remain available.
-
-[Visual studies and controls](docs/design.md) · [Demo walkthrough](docs/operations.md) · [Architecture](docs/operations-architecture.md) · [Feature inventory and test evidence](docs/verification.md) · [Security](SECURITY.md) · [Original validation lab](VALIDATION.md)
-
-## Run the console
-
-On Windows with Python 3.14, open [Start Demo.cmd](Start%20Demo.cmd) and visit [127.0.0.1:8765](http://127.0.0.1:8765/). The launcher prepares a local virtual environment if necessary. No AI key, Windows service, Redis or physical fleet is required.
-
-With an activated Python 3.14 environment, run
+Install Python 3.14 and clone the repository. On Windows, double-click [Start Demo.cmd](Start%20Demo.cmd) in the checkout. On macOS or Linux, run the following commands from the repository root.
 
 ```sh
+python3.14 -m venv .venv
+source .venv/bin/activate
 python -m pip install -e .
 python -m pulsehunter.operations.api --demo
 ```
 
-Alternatively use `docker compose -f compose.console.yaml up --build --wait`. The original lab runs separately on [port 8000](http://127.0.0.1:8000/) with the original Compose file.
+Open **[localhost:8765](http://127.0.0.1:8765/)**. The console bundles its frontend and runs locally without an AI key, Docker or physical devices. For a container setup, see the [operations manual](docs/operations.md).
 
-To run the second draft alongside another local instance, use a separate checkout and `python -m pulsehunter.operations.api --demo --port 8766`. Open [127.0.0.1:8766](http://127.0.0.1:8766/). Keep their SQLite files separate.
+### Can you get a label through the queue?
 
-## Follow an incident through the fleet
+1. Choose **Run scenario → Failed first repair**. Inspect the stopped spooler and disconnected queue.
+2. Select **Approve repair**. The spooler starts, the label fails and PulseHunter restores the previous state. Select the rollback event to inspect the evidence.
+3. Approve **Reconnect virtual queue**. The incident reaches **Verified** only when a fresh label matches all eight expected raster rows.
+4. Open **Business impact**. Compare the verified count with the time and cost estimates, then adjust the assumptions in Settings.
 
-Switch the atlas between health, CPU and memory. Zoom into a site with **+** or open a device directly. Choose **Run scenario → Shared resolver drift → Locate** to see six affected machines across the four sites. The map groups devices by location. It shows no measured packet traffic.
+| First attempt · rollback | Second attempt · verified output |
+| --- | --- |
+| [![Failed probe and proposed alternative](docs/images/console/alternative.png)](docs/images/console/alternative.png) | [![Recovery timeline with passing verification](docs/images/console/verified.png)](docs/images/console/verified.png) |
 
-![Six endpoints linked to a resolver incident](docs/images/console/cohort.png)
+## Trace a shared failure
 
-## Try the hardest case first
+Choose **Run scenario → Shared resolver drift → Locate**. Six machines share a DNS configuration change. Follow their highlighted paths across the fleet, then ask the technician what those devices have in common. Each strand connects a device to its site. The diagram shows logical membership, not packet traffic.
 
-1. Select **Run scenario → Failed first repair**. A virtual spooler stops and the queue disconnects.
-2. Approve the proposed start. The service runs, but the queue cannot deliver a new label. Inspect the failed check and restored state.
-3. Approve the alternative. A new label must match all eight raster rows before the incident is marked verified.
-4. Find the evidence in **Knowledge base**. Open **Business impact** to examine the assumptions behind the time estimate.
+[![Six affected endpoints highlighted across the four-site fleet](docs/images/console/cohort.png)](docs/images/console/cohort.png)
 
-| Investigation | Business readiness |
-|---|---|
-| [![Recorded timeline](docs/images/console/investigation.png)](docs/images/console/investigation.png) | [![Dispatch check with a failed scan](docs/images/console/workflow.png)](docs/images/console/workflow.png) |
+| Question | Where to look |
+| --- | --- |
+| Which dependency stopped dispatch? | [Workflows](docs/images/console/workflow.png) shows the first failed check and which downstream steps were skipped. |
+| What changed on this machine? | [Device history](docs/images/console/device.png) pairs sampled performance with inventory and a healthy baseline. |
+| What evidence supports the diagnosis? | [AI technician](docs/images/console/technician.png) streams observations and compares prior cases. Local rules work offline. Optional model use is limited to classifying a question. |
+| Should we roll out this driver? | [Deployment checks](docs/images/console/deployment.png) compare two simulated candidates with baseline startup times on isolated device copies. |
+| How much work could recovery save? | [Business impact](docs/images/console/impact.png) separates recorded outcomes from estimates based on minutes per case and hourly rates. |
 
-## Explore
+## How it works
 
-- **Fleet operations.** Search 96 simulated Windows devices at four sites, inspect performance history, compare configurations and separate connectivity from readiness.
-- **Gated recovery.** Try eight repeatable faults including shared resolver drift, a driver regression and hardware warnings. Require approval or allow reviewed low-risk automation.
-- **AI technician.** Ask about a device, stream diagnostic observations and compare prior cases. Local rules work offline. An optional compatible model classifies a question with explicit consent.
-- **Change protection.** Test two simulated label-driver candidates on group copies and inspect startup deltas before deciding whether to proceed.
-- **Windows observation.** [Enroll a test computer](docs/operations.md#enroll-a-windows-test-device) in a separate authenticated workspace. The observer has no remote command channel.
-- **Distributed validation.** Keep the original PostgreSQL, Redis and Celery workflow available for CI. [Read the deadlock investigation](docs/concurrency-deadlocks.md) and [historical benchmark methodology](docs/benchmarks.md).
+The console and lab share job reservations, leases, retries and result aggregation. They run independently so the console never needs access to a lab agent’s callback address.
 
-## Architecture
+| | Recovery console | Distributed validation lab |
+| --- | --- | --- |
+| Interface | React, TypeScript, FastAPI · port 8765 | FastAPI, dashboard and CI client · port 8000 |
+| Execution | Local worker evaluates device snapshots | Celery workers dispatch over Redis to lab agents |
+| Storage | SQLite workspace, audit log and archived readiness reports | PostgreSQL jobs, reservations and run results |
+| Trust boundary | Virtual repairs or a separate read-only observer workspace | Isolated, trusted test network |
+| Guide | [Run scenarios and enroll observers](docs/operations.md) | [Launch the lab and gate a build](VALIDATION.md) |
 
-```mermaid
-flowchart LR
-  UI[React console] --> A[FastAPI operations]
-  O[Windows observer] -->|Readings only| A
-  A --> S[(Local workspace)]
-  S --> W[Policy and worker]
-  W --> V[Virtual repair]
-  V --> P[Functional probe]
-  P --> S
-  W --> J[Shared validation services]
-  L[Original lab API] --> J
-  L --> D[(PostgreSQL)]
-  L --> R[Redis]
-  R --> C[Celery workers]
-  C --> D
-  C --> G[Lab agents]
-```
+### Engineering notes
 
-The console and distributed lab run as independent services. They share reservation, retry, lease and aggregation logic. Only the lab dispatches jobs across the network. The console cannot contact legacy agent callback URLs.
+- **Stopping a workflow.** The console reads current policy and device state under the same lock it uses to claim a job. An active check can finish safely. Remaining devices wait for resume. [Claim and recovery design](docs/operations-architecture.md)
+- **Preserving evidence.** An incident links to its exact readiness report even after it leaves recent history. A healthy observer reading awaits human confirmation and never earns automated repair credit. [Regression tests and local measurements](docs/verification.md)
+- **Concurrent validation.** The lab uses PostgreSQL row locks to protect device ownership and aggregate parallel completions. [Deadlock investigation](docs/concurrency-deadlocks.md) · [Reproducible benchmarks](docs/benchmarks.md)
 
-**Local results** include 113 passing Python cases, six additional PostgreSQL concurrency cases and 16 Edge journeys. The combined Redis/PostgreSQL test remains unverified on this branch. [Reproduce the checks and browse screenshots](docs/verification.md).
+[Design studies](docs/design.md) · [Development setup](docs/development.md) · [Security boundaries](SECURITY.md) · [MIT license](LICENSE)
 
-Built by **Md Fahim Bashar** · [MIT](LICENSE) · [Development handoff](PROGRESS.md)
+Built by **Md Fahim Bashar**

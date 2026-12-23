@@ -11,6 +11,7 @@
 *.pdf binary
 *.png binary
 *.webp binary
+*.webm binary
 
 # Preserve measured evidence bytes and provenance hashes across checkout platforms.
 docs/benchmarks/** -text -whitespace linguist-generated=true

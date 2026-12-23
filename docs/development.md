@@ -1,5 +1,22 @@
 # Setup and development
 
+## Recovery console
+
+The [quick start](../README.md#run-the-demo) uses the bundled React frontend. To work on the source, start in the repository root with an activated Python 3.14 environment and Node 22.12 or later.
+
+```sh
+python -m pip install -e ".[dev]"
+cd frontend
+npm ci
+npm run build
+npx playwright install chromium
+npm test
+```
+
+The build writes to `src/pulsehunter/static/console`. Commit the regenerated assets with the UI changes. Playwright serves that build from two disposable workspaces on random loopback ports. See [test setup and browser alternatives](verification.md#reproduction).
+
+Return to the repository root to run `python -m pulsehunter.operations.api --demo`. The following Docker instructions apply to the separate distributed lab.
+
 ## Start a fresh clone
 
 Install Docker with Linux-container support and Docker Compose. Docker Desktop

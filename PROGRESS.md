@@ -2,7 +2,7 @@
 
 ## Second draft handoff · 22 December 2026
 
-- Local branch `design/pulse-atlas` descends from `feature/autonomous-recovery` at `724eb7d`. Main stays at `59c78ef`. No remote publication. While the first draft uses port 8765, run this checkout with `.venv\Scripts\python.exe -m pulsehunter.operations.api --demo --port 8766`. Use the matching port and a separate SQLite file.
+- The console evolved from the original validation lab at `59c78ef` through the initial recovery build at `724eb7d`. Use the [quick start](README.md#run-the-demo) for a fresh checkout. For a second local instance, use a separate database and port.
 - See [visual experiments](docs/design.md), [operator walkthrough](docs/operations.md), [claim guard and archive](docs/operations-architecture.md) and [test evidence](docs/verification.md). Back up older workspaces before opening them. The console upgrades to schema v2. Use a v1 copy if returning to the earlier code.
 - Frontend entry points are `atlas.tsx`, `fleet.tsx`, `operations.tsx` and `main.tsx`. Run the production build before Playwright, which reads packaged assets. Keep generated output under `src/pulsehunter/static/console` in sync. No new runtime dependencies were added.
 - Remaining checks include a live Redis and Docker run, real observer collection in an authorized VM, cross-browser rendering, physical hardware frame pacing and long-running archive growth. Real repairs remain disabled. No external provider was called.

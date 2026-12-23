@@ -1,6 +1,6 @@
 # Release evidence and feature inventory
 
-Local branch `design/pulse-atlas`, 22 December 2026. The first draft is preserved at `724eb7d`. The original main revision is `59c78ef`. No remote workflow or hosting service was invoked.
+Local measurements from 22 December 2026 cover the console at `09c5771`. The first recovery build is preserved at `724eb7d` and the original lab at `59c78ef`. For current Linux, service and browser results, see [GitHub Actions](https://github.com/MdFahimBashar/PulseHunter/actions).
 
 ## Inventory
 

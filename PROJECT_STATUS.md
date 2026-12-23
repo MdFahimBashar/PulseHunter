@@ -2,7 +2,7 @@
 
 ## Operations release · December 2026
 
-The recovery console is a local evaluation build on feature/autonomous-recovery. See [the inventory and test evidence](docs/verification.md), [operator guide](docs/operations.md), [security boundaries](SECURITY.md) and [continuation notes](PROGRESS.md). The following record describes the historical validation lab.
+The recovery console is available for local evaluation alongside the distributed lab. See [the inventory and test evidence](docs/verification.md), [operator guide](docs/operations.md), [security boundaries](SECURITY.md) and [continuation notes](PROGRESS.md). The following record describes the historical validation lab.
 
 ## Validation lab history
 
