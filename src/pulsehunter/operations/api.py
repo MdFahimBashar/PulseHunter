@@ -22,10 +22,11 @@ from sqlalchemy import text
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .engine import authorize, current, detect, event, inject, require, sample, seed, uid
+from .engine import authorize, current, event, inject, require, sample, seed, uid
 from .observer import Reading
 from .procedures import CATALOG, SCENARIOS, Record, anomaly, compare, faults, hardware, snapshot
 from .readiness import STEPS, submit
+from .reconciliation import confirm, observe
 from .store import Store, log, save
 from .technician import configured, investigate, observations
 
@@ -54,6 +55,7 @@ class Command(Strict):
         "pause",
         "reset",
         "approve",
+        "confirm",
         "escalate",
         "review",
         "policy",
@@ -101,7 +103,7 @@ def command(store: Store, cmd: Command, role: str) -> Record:
     op, x, option = cmd.op, cmd.target, cmd.option
     if role != "Administrator" and not (
         role == "Operator"
-        and op in {"approve", "escalate", "run", "stop"}
+        and op in {"approve", "confirm", "escalate", "run", "stop"}
         and not (op == "run" and cmd.minutes)
         and (op != "stop" or option == "on")
     ):
@@ -159,14 +161,17 @@ def command(store: Store, cmd: Command, role: str) -> Record:
                 )
                 revision = s["revision"]
                 stopped = s["policy"]["stop"]
+                db.execute(text("DELETE FROM readiness_archive"))
                 s = seed(True, s["org"])
                 s["revision"] = revision
                 s["policy"]["stop"] = stopped
-            case "approve" | "escalate" | "review":
+            case "approve" | "confirm" | "escalate" | "review":
                 c = next((i for i in s["cases"] if i["id"] == x), None)
                 if c is None:
                     raise ValueError("Case not found")
-                if op == "approve":
+                if op == "confirm":
+                    confirm(s, c, option, role, now)
+                elif op == "approve":
                     require(option == c["action"], "Review the current proposal")
                     authorize(s, c, role, now)
                 elif op == "review":
@@ -269,7 +274,8 @@ def command(store: Store, cmd: Command, role: str) -> Record:
                         "Policy or suspension changed. Review again.",
                         now,
                     )
-        log(db, role, op + " " + option, str(x or result.get("case", result.get("run", ""))))
+        activity = "Human-confirmed resolution" if op == "confirm" else op + " " + option
+        log(db, role, activity, str(x or result.get("case", result.get("run", ""))))
         db.execute(
             text("INSERT INTO receipts VALUES (:key,:actor,:fp,:result)"),
             dict(
@@ -373,6 +379,13 @@ def create_app(
             return Response(status_code=204)
         return public(store.read(), actor)
 
+    @app.get("/api/runs/{run_id}")
+    def report(run_id: str, actor: str = Depends(role)) -> Record:
+        result = store.report(run_id)
+        if result is None:
+            raise HTTPException(404, "Readiness evidence unavailable")
+        return result
+
     @app.post("/api/action")
     def action(cmd: Command, actor: str = Depends(role)) -> Record:
         return command(store, cmd, actor)
@@ -466,14 +479,7 @@ def create_app(
                     ),
                 )
                 d["changes"] = d["changes"][:60]
-            issues = faults(d)
-            for k in issues:
-                if not any(c["kind"] == k for c in current(s, key)):
-                    detect(s, [key], k, now)
-            if not issues:
-                d["healthy"] = now
-                if not d["baseline"]:
-                    d["baseline"] = {**snapshot(d), "time": now}
+            observe(s, d)
             save(db, s)
             return {"received": True}
 

@@ -14,7 +14,8 @@ from pulsehunter.db.session import build_engine
 
 from .engine import execute, require, sample, seed
 from .procedures import Record, faults
-from .readiness import aggregate, dispatch, submit
+from .readiness import aggregate, dispatch, recover_v1_reports, submit
+from .reconciliation import HEARTBEAT, reconcile
 
 # The local database has an independent schema version. Never point it at the lab.
 MIGRATIONS = [
@@ -23,6 +24,7 @@ MIGRATIONS = [
         "CREATE TABLE audit (id INTEGER PRIMARY KEY, at REAL NOT NULL,actor TEXT NOT NULL,activity TEXT NOT NULL,ref TEXT NOT NULL)",
         "CREATE TABLE receipts (key TEXT PRIMARY KEY, actor TEXT NOT NULL, fingerprint TEXT NOT NULL, result TEXT NOT NULL)",
     ),
+    ("CREATE TABLE readiness_archive (id TEXT PRIMARY KEY, body TEXT NOT NULL)",),
 ]
 
 
@@ -49,6 +51,15 @@ class Store:
         self.demo = demo
         try:
             self._initialize(demo, org)
+            if not demo:
+                # First-draft observer databases may contain stale escalations.
+                with self.transaction() as (db, s):
+                    dirty = False
+                    for case in s["cases"]:
+                        if case["closed"] is None:
+                            dirty |= reconcile(case, s["devices"][case["targets"][0]])
+                    if dirty:
+                        save(db, s)
         except Exception:
             self.engine.dispose()
             raise
@@ -56,6 +67,7 @@ class Store:
     def _initialize(self, demo: bool, org: str) -> None:
         with self.engine.begin() as db:
             db.exec_driver_sql("PRAGMA journal_mode=WAL")
+            db.exec_driver_sql("BEGIN IMMEDIATE")
             version = db.exec_driver_sql("PRAGMA user_version").scalar_one()
             require(version <= len(MIGRATIONS), "Upgrade PulseHunter first")
             if not version:
@@ -74,6 +86,9 @@ class Store:
             if body:
                 s = json.loads(body)
                 require(s["demo"] == demo and s["org"] == org, "Workspace identity mismatch")
+                if version == 1 and demo:
+                    with Session(bind=db) as migration:
+                        recover_v1_reports(migration, s)
             else:
                 db.execute(
                     text("INSERT INTO workspace VALUES (1,:state,0)"),
@@ -98,6 +113,18 @@ class Store:
             ]
             return s
 
+    def report(self, run_id: str) -> Record | None:
+        # One read transaction covers both sides of a simultaneous archive move.
+        with self.factory() as db:
+            db.execute(text("BEGIN"))
+            archived = db.execute(
+                text("SELECT body FROM readiness_archive WHERE id=:id"), dict(id=run_id)
+            ).scalar_one_or_none()
+            if archived is not None:
+                return dict(json.loads(archived))
+            state: Record = json.loads(db.execute(text("SELECT body FROM workspace")).scalar_one())
+            return next((r for r in state["runs"] if r["id"] == run_id), None)
+
     def revision(self) -> int:
         with self.factory() as db:
             return int(db.execute(text("SELECT revision FROM workspace")).scalar_one())
@@ -107,7 +134,7 @@ class Store:
         with self.transaction() as (db, s):
             dirty = False
             for d in s["devices"].values():
-                if not d["sim"] and d["online"] and now - d["last"] >= 90:
+                if not d["sim"] and d["online"] and now - d["last"] >= HEARTBEAT:
                     d["online"] = False
                     log(db, "Monitor", "Heartbeat expired", d["id"])
                     dirty = True
@@ -148,7 +175,7 @@ class Store:
             if dirty:
                 save(db, s)
         if pending:
-            dispatch(self.factory, s)
+            dispatch(self.factory)
             with self.transaction() as (db, s):
                 if aggregate(db, s):
                     log(db, "Worker", "Readiness results recorded")

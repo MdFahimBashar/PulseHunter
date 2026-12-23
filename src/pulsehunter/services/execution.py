@@ -3,13 +3,14 @@ from __future__ import annotations
 import logging
 import uuid
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import timedelta
 from time import monotonic
 from typing import Any
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import Session
 
 from pulsehunter.core.config import Settings
 from pulsehunter.core.time import utc_now
@@ -45,15 +46,18 @@ class JobExecutor:
 
     def __init__(
         self,
-        session_factory: sessionmaker[Session],
+        session_factory: Callable[[], AbstractContextManager[Session]],
         device_client: DeviceClient,
         settings: Settings,
         publish_job: PublishJob,
+        *,
+        before_claim: Callable[[Session], bool] | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._device_client = device_client
         self._settings = settings
         self._publish_job = publish_job
+        self._before_claim = before_claim
 
     def execute(self, job_id: uuid.UUID, *, worker_task_id: str) -> str:
         claim = self._claim(job_id, worker_task_id=worker_task_id)
@@ -123,8 +127,11 @@ class JobExecutor:
         return target.value
 
     def _claim(self, job_id: uuid.UUID, *, worker_task_id: str) -> ClaimedJob | None:
-        now = utc_now()
         with self._session_factory() as session:
+            # Local dispatchers can check policy under the same lock as the lease.
+            if self._before_claim is not None and not self._before_claim(session):
+                return None
+            now = utc_now()
             job = session.scalar(select(TestJob).where(TestJob.id == job_id).with_for_update())
             if job is None:
                 logger.warning("Ignoring unknown job", extra={"job_id": str(job_id)})

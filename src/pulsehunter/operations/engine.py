@@ -39,7 +39,8 @@ def sample(d: Record, now: float) -> None:
 
 
 def current(s: Record, device: str) -> list[Record]:
-    return [c for c in s["cases"] if c["status"] != "Verified" and device in c["targets"]]
+    """All open cases, including those awaiting independent verification."""
+    return [c for c in s["cases"] if c["closed"] is None and device in c["targets"]]
 
 
 def detect(s: Record, targets: list[str], kind: str, at: float) -> Record:

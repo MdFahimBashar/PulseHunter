@@ -1,9 +1,12 @@
 """Run ordered evidence checks through the existing reservation and lease engine."""
 
+import json
 import time
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from pulsehunter.core.config import Settings
@@ -13,10 +16,16 @@ from pulsehunter.schemas.agent import AgentExecutionRequest, AgentExecutionRespo
 from pulsehunter.schemas.api import RunCreate
 from pulsehunter.services.execution import JobExecutor
 from pulsehunter.services.maintenance import reconcile_dispatchable_jobs
-from pulsehunter.services.runs import NoAvailableDevicesError, create_run, load_run
+from pulsehunter.services.runs import (
+    NoAvailableDevicesError,
+    TestRunNotFoundError,
+    create_run,
+    load_run,
+)
 
 from .engine import require, uid
 from .procedures import Record, held, probe
+from .reconciliation import HEARTBEAT
 
 STEPS = {
     "online": "Heartbeat",
@@ -28,7 +37,7 @@ STEPS = {
     "service": "Spooler status",
 }
 DEFAULT = ["online", "dns", "app", "workflow", "print"]
-CONFIG = Settings(environment="test", heartbeat_timeout_seconds=90)
+CONFIG = Settings(environment="test", heartbeat_timeout_seconds=HEARTBEAT)
 
 
 def evaluate(d: Record, steps: list[str]) -> list[Record]:
@@ -59,14 +68,28 @@ def evaluate(d: Record, steps: list[str]) -> list[Record]:
 class SnapshotClient:
     """The endpoint is only an opaque local key. No URL is dereferenced."""
 
-    def __init__(self, devices: Record):
-        self.devices = devices
+    def __init__(self) -> None:
+        self.revision: int | None = None
+        self.devices: Record = {}
+        self.suspended = False
+
+    def prepare(self, db: Session) -> bool:
+        """Pin committed evidence at claim time. One client per sequential dispatcher."""
+        revision = db.execute(text("SELECT revision FROM workspace")).scalar_one()
+        if self.revision != revision:
+            state = json.loads(db.execute(text("SELECT body FROM workspace")).scalar_one())
+            self.devices = state["devices"]
+            self.suspended = state["paused"] or state["policy"]["stop"]
+            self.revision = revision
+        return not self.suspended
 
     def execute(
         self, endpoint_url: str, request: AgentExecutionRequest, *, timeout_seconds: float
     ) -> AgentExecutionResponse:
         start = time.monotonic()
         device = self.devices[endpoint_url]
+        if not device["sim"] and time.time() - device["last"] >= CONFIG.heartbeat_timeout_seconds:
+            device = {**device, "online": False}
         result = evaluate(device, request.suite_definition["steps"])
         passed = all(r["state"] == "Passed" for r in result)
         return AgentExecutionResponse(
@@ -85,6 +108,70 @@ def members(s: Record, scope: str) -> list[Record]:
         if not d.get("revoked")
         and (scope == "All" or scope in (d["group"], d["department"], d["location"], d["id"]))
     ]
+
+
+def _archive(db: Session, report: Record) -> None:
+    db.execute(
+        text("INSERT INTO readiness_archive(id, body) VALUES (:id, :body)"),
+        dict(id=report["id"], body=json.dumps(report, separators=(",", ":"))),
+    )
+
+
+def recover_v1_reports(db: Session, s: Record) -> None:
+    """V1 kept the exact run ID, timestamp and critical flag on linked workflow incidents."""
+    present = {r["id"] for r in s["runs"]}
+    for case in s["cases"]:
+        key = case.get("run")
+        if not key or key in present or case["kind"] != "workflow":
+            continue
+        queued = [
+            e["at"]
+            for e in case["events"]
+            if e["title"] == "Readiness check queued"
+            and e["detail"] == "Dispatch validation · business critical"
+        ]
+        if len(queued) != 1:
+            continue
+        try:
+            run = load_run(db, uuid.UUID(key))
+        except ValueError, TestRunNotFoundError:
+            continue
+        if (
+            str(run.id) != key
+            or run.status.value not in ("passed", "failed")
+            or run.test_suite.name != "Dispatch validation"
+            or len(run.jobs) != 1
+            or [run.jobs[0].device.name] != case["targets"]
+        ):
+            continue
+        steps = run.test_suite.definition.get("steps")
+        result = (run.jobs[0].result or {}).get("steps")
+        if not steps or not result or len(result) != len(steps):
+            continue
+        target = case["targets"][0]
+        _archive(
+            db,
+            dict(
+                id=key,
+                at=queued[0],
+                plan=dict(name=run.test_suite.name, scope=target, steps=steps, critical=True),
+                results=[dict(device=target, steps=result)],
+                status=run.status.value.title(),
+                targets=[target],
+            ),
+        )
+        present.add(key)
+
+
+def archive_completed(db: Session, s: Record) -> None:
+    """Move only terminal overflow to immutable storage in the workspace transaction."""
+    keep = []
+    for index, report in enumerate(s["runs"]):
+        if index < 50 or report["status"] == "Queued":
+            keep.append(report)
+        else:
+            _archive(db, report)
+    s["runs"] = keep
 
 
 def submit(session: Session, s: Record, plan: Record, now: float) -> Record:
@@ -138,7 +225,7 @@ def submit(session: Session, s: Record, plan: Record, now: float) -> Record:
             run, _ = create_run(
                 session,
                 RunCreate(test_suite_id=suite.id, device_ids=ids),
-                heartbeat_timeout_seconds=90,
+                heartbeat_timeout_seconds=HEARTBEAT,
             )
         except NoAvailableDevicesError as exc:
             raise ValueError("A device is currently reserved") from exc
@@ -152,16 +239,27 @@ def submit(session: Session, s: Record, plan: Record, now: float) -> Record:
         targets=[d["id"] for d in devices],
     )
     s["runs"].insert(0, rec)
-    s["runs"] = [r for i, r in enumerate(s["runs"]) if i < 50 or r["status"] == "Queued"]
+    archive_completed(session, s)
     return rec
 
 
-def dispatch(factory: sessionmaker[Session], s: Record) -> None:
-    with factory() as db:
+def dispatch(factory: sessionmaker[Session]) -> None:
+    @contextmanager
+    def writer() -> Iterator[Session]:
+        # SQLite ignores FOR UPDATE. Serialize reconciliation, claims and completions
+        # with API writes, but release the lock before any device check runs.
+        with factory() as db:
+            db.execute(text("BEGIN IMMEDIATE"))
+            yield db
+
+    with writer() as db:
         jobs = reconcile_dispatchable_jobs(db, CONFIG)
-    worker = JobExecutor(factory, SnapshotClient(s["devices"]), CONFIG, lambda *_: None)
+    client = SnapshotClient()
+    worker = JobExecutor(writer, client, CONFIG, lambda *_: None, before_claim=client.prepare)
     for job_id in jobs:
         worker.execute(job_id, worker_task_id=uid())
+        if client.suspended:
+            break
 
 
 def aggregate(db: Session, s: Record) -> bool:
@@ -180,4 +278,6 @@ def aggregate(db: Session, s: Record) -> bool:
             record["results"].append(dict(device=j.device.name, steps=steps))
         record["status"] = "Passed" if run.status.value == "passed" and not offline else "Failed"
         dirty = True
+    if dirty:
+        archive_completed(db, s)
     return dirty

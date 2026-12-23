@@ -143,35 +143,52 @@ SCENARIOS = {
 }
 
 
+def storage_warning(d: Record) -> bool:
+    return d.get("disk") in ("Warning", "Unhealthy") or bool(d.get("media"))
+
+
 def hardware(d: Record) -> tuple[str, str]:
-    if d.get("disk") in ("Warning", "Unhealthy") or d.get("media", 0):
+    if storage_warning(d):
+        media = f" · {d['media']} media warnings reported" if "media" in d else ""
         return (
             "Suspected hardware failure",
-            f"Storage status {d.get('disk')} · {d.get('media', 0)} media warnings reported. Data protection hold.",
+            f"Storage status {d.get('disk')}{media}. Data protection hold.",
         )
-    if d.get("memory_test") == "Failed":
+    signals = hardware_signals(d)
+    if "memory_test" in signals:
         return (
             "Physical inspection required",
             f"Memory diagnostic failed · {d.get('whea', 0)} hardware events. Component fault unconfirmed.",
         )
-    if (d.get("whea") or 0) >= 2:
+    if "whea" in signals:
         return (
             "Physical inspection required",
             f"{d['whea']} recent hardware events. Review event details with IT.",
         )
-    if d.get("battery_health") is not None and d["battery_health"] < 70:
+    if "battery_health" in signals:
         return "Degraded", f"Full charge capacity is {d['battery_health']}% of design capacity."
     if d.get("disk") == "Healthy":
         return "Healthy", "Storage reports healthy. Other components may have incomplete coverage."
     return "Inconclusive", "Insufficient hardware telemetry. No physical conclusion."
 
 
+def hardware_signals(d: Record) -> list[str]:
+    """Review every contributing signal, even when a storage hold takes priority."""
+    signals = []
+    if d.get("memory_test") == "Failed":
+        signals.append("memory_test")
+    if (d.get("whea") or 0) >= 2:
+        signals.append("whea")
+    if d.get("battery_health") is not None and d["battery_health"] < 70:
+        signals.append("battery_health")
+    return signals
+
+
 def faults(d: Record) -> list[str]:
     flags = []
-    category = hardware(d)[0]
-    if category == "Suspected hardware failure":
+    if storage_warning(d):
         flags.append("storage")
-    if category in ("Physical inspection required", "Degraded"):
+    if hardware_signals(d):
         flags.append("hardware")
     if d.get("spooler") is False or d.get("queue") is False:
         flags.append("print")
@@ -209,7 +226,8 @@ def anomaly(d: Record) -> str:
 def evidence(d: Record, k: str) -> str:
     match k:
         case "print":
-            return f"Spooler {'running' if d['spooler'] else 'stopped'}" + (
+            service = describe("spooler", d.get("spooler")).lower()
+            return f"Spooler {service}" + (
                 f" · queue {'connected' if d['queue'] else 'unreachable'}" if "queue" in d else ""
             )
         case "workflow":
@@ -224,6 +242,15 @@ def evidence(d: Record, k: str) -> str:
             return f"System volume {d['free']}% free"
         case "load":
             return f"CPU {d['cpu']}% · memory {d['ram']}%"
+        case "storage" if d.get("disk") == "Healthy" and not d.get("media"):
+            return "Storage status healthy"
+        case "hardware" if not d["sim"]:
+            parts = []
+            if d.get("whea") is not None:
+                parts.append(f"{d['whea']} recent hardware events")
+            if d.get("battery_health") is not None:
+                parts.append(f"Battery capacity {d['battery_health']}% of design")
+            return " · ".join(parts) or "Hardware signals unavailable"
         case _:
             return hardware(d)[1]
 
