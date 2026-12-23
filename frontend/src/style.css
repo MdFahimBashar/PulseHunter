@@ -9,13 +9,15 @@
   font-family: Inter, system-ui, sans-serif;
   font-size: 14px;
   color-scheme: dark;
-  --bg: #0b0c10;
-  --panel: #121318;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --ease: cubic-bezier(0.2, 0.76, 0.22, 1);
+  --bg: #090a10;
+  --panel: #11121b;
   --line: #26272f;
   --fine: #212229;
-  --quiet: #9698aa;
+  --quiet: #abaec2;
   --text: #f4f4f8;
-  --violet: #ad96ff;
+  --violet: #b59bff;
   --green: #51d7ac;
   --amber: #efb55f;
   --red: #ff818c;
@@ -731,18 +733,6 @@ dialog header {
   stroke: #b9a6ff;
   fill: #2f2747;
 }
-.point:hover circle:nth-child(2) {
-  stroke: var(--text);
-}
-.pulse {
-  stroke-dasharray: 4 96;
-  animation: flow 5s linear infinite;
-}
-@keyframes flow {
-  to {
-    stroke-dashoffset: -100;
-  }
-}
 footer {
   justify-content: center;
   gap: 22px;
@@ -920,10 +910,9 @@ footer span {
 }
 .deviceRow {
   display: grid;
-  grid-template-columns: minmax(
-      185px,
-      1.65fr
-    ) 1fr 0.9fr 0.65fr 0.85fr 0.9fr 16px;
+  grid-template-columns:
+    minmax(185px, 1.65fr)
+    1fr 0.9fr 0.65fr 0.85fr 0.9fr 16px;
   align-items: center;
   color: #b7b9c8;
   font-weight: 430;
@@ -1794,9 +1783,7 @@ pre {
 .timeline > div {
   animation: reveal 0.28s ease-out;
 }
-.timeline > div:has(> small) {
-  animation: none;
-}
+
 @keyframes reveal {
   from {
     opacity: 0.15;

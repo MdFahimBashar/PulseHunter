@@ -1,0 +1,453 @@
+.opsLabel {
+  font: 500 11px/1.5 var(--mono, monospace);
+  letter-spacing: 0.065em;
+  color: var(--quiet);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+small.opsLabel {
+  margin: 0 0 10px;
+}
+.diagnostic.employee {
+  width: min(760px, 100%);
+  margin-inline: auto;
+}
+.diagnostic .ask {
+  background:
+    radial-gradient(ellipse 60% 90% at 0 0, #9260fc23, transparent),
+    var(--panel);
+}
+.diagnostic .ask form {
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.diagnostic .ask form:focus-within {
+  box-shadow: 0 0 0 4px #9564f014;
+}
+.diagnostic .ask form small {
+  font: 12px var(--mono, monospace);
+  margin: 0;
+}
+.diagnostic .answer {
+  padding: 2px 0 2px 15px;
+  border-left: 2px solid var(--violet);
+  line-height: 1.68;
+}
+.diagnostic .findings > button {
+  margin-top: 18px;
+}
+.diagnosticEvidence {
+  list-style: none;
+  margin: 15px 0 0;
+  padding: 0;
+}
+.diagnosticEvidence li {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  gap: 12px;
+  align-items: start;
+  position: relative;
+  padding: 6px 0 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.diagnosticEvidence li:not(:last-child):after {
+  content: "";
+  position: absolute;
+  left: 13px;
+  top: 34px;
+  bottom: -6px;
+  width: 1px;
+  background: linear-gradient(#7357c0, #44355f);
+}
+.diagnosticEvidence li:last-child {
+  padding-bottom: 0;
+}
+.diagnosticEvidence svg {
+  color: var(--violet);
+  border-radius: 9px;
+  background: #9973ff19;
+  padding: 6px;
+  width: 28px;
+  height: 28px;
+}
+.diagnosticEvidence p {
+  margin: 2px 0;
+}
+.readingTrace {
+  margin: 20px 0 5px;
+  overflow: hidden;
+  color: var(--violet);
+}
+.readingTrace svg {
+  width: 100%;
+  height: 78px;
+  fill: none;
+  background: repeating-linear-gradient(
+    transparent 0 18px,
+    #ffffff09 18px 19px
+  );
+}
+.readingTrace polyline {
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+.readingTrace figcaption {
+  font: 12px var(--mono, monospace);
+  color: var(--quiet);
+  padding-top: 8px;
+}
+.gateSequence {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 72px), 1fr));
+  margin: 17px 0 12px;
+  gap: 6px;
+}
+.gateSequence button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: start;
+  gap: 9px;
+  padding: 7px 3px 9px;
+  background: transparent;
+  border: 1px solid transparent;
+}
+.gateSequence button:disabled {
+  opacity: 1;
+}
+.gateSequence button[aria-pressed="true"] {
+  border-color: currentColor;
+  background: #ff88880c;
+}
+.gateSequence button:before {
+  content: "";
+  position: absolute;
+  height: 1px;
+  top: 22px;
+  left: -4px;
+  right: -4px;
+  background: currentColor;
+  opacity: 0.55;
+}
+.gateSequence button:first-child:before {
+  left: 50%;
+}
+.gateSequence button:last-child:before {
+  right: 50%;
+}
+.gateSequence button > span {
+  position: relative;
+  background: var(--panel);
+  width: 30px;
+  height: 30px;
+  line-height: 30px;
+  font-family: var(--mono, monospace);
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 1px currentColor,
+    0 0 18px -7px currentColor;
+}
+.gateSequence b {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--text);
+  font-weight: 500;
+}
+.gateSequence small {
+  font-size: 11px;
+  color: currentColor;
+  margin-top: auto;
+}
+.runReport .gateDetail {
+  border-left: 2px solid currentColor;
+  padding-left: 12px;
+}
+.gateDetail > span:first-child {
+  color: var(--text);
+}
+.runReport details[open] summary {
+  padding-bottom: 14px;
+}
+.runReport .link:disabled {
+  opacity: 1;
+  color: var(--quiet);
+}
+.runReport p {
+  overflow-wrap: anywhere;
+}
+.runReport {
+  container-type: inline-size;
+}
+.linkedSteps .step {
+  position: relative;
+  padding: 6px 0;
+}
+.linkedSteps .step + .step {
+  border-top: 0;
+}
+.linkedSteps .step:not(:last-child):after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  bottom: -50%;
+  left: 13px;
+  background: #9070ff66;
+  width: 1px;
+}
+.linkedSteps .number {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  font: 12px var(--mono, monospace);
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid #785aad66;
+}
+.rolloutGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(19px, 1fr));
+  margin: 20px 0 17px;
+}
+.rolloutGrid button {
+  height: 24px;
+  min-width: 0;
+  padding: 2px;
+  background: none;
+  border: 0;
+}
+.rolloutGrid button span {
+  background: currentColor;
+  border-radius: 3px;
+  width: 100%;
+  height: 100%;
+  opacity: 0.37;
+  transition: opacity 0.2s;
+}
+.rolloutGrid button.red span,
+.rolloutGrid button:hover span,
+.rolloutGrid button[aria-pressed="true"] span {
+  opacity: 1;
+}
+.rolloutGrid button[aria-pressed="true"] span {
+  box-shadow:
+    0 0 0 1px var(--panel),
+    0 0 0 2px var(--text);
+}
+.recoveryChart {
+  display: grid;
+  grid-template-columns: minmax(125px, 19%) 1fr;
+  gap: clamp(18px, 3vw, 55px);
+  margin-bottom: 20px;
+  align-items: center;
+}
+.recoveryDial {
+  position: relative;
+  width: min(100%, 190px);
+  justify-self: center;
+}
+.recoveryDial svg {
+  width: 100%;
+  fill: none;
+}
+.recoveryDial > div {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--quiet);
+  font-size: 12px;
+}
+.recoveryDial strong {
+  font-size: clamp(28px, 3vw, 48px);
+  letter-spacing: -0.05em;
+  font-weight: 520;
+  color: var(--text);
+  line-height: 1.05;
+}
+.recoverySeries {
+  min-width: 0;
+}
+.ridgeBars {
+  display: flex;
+  align-items: stretch;
+  height: 110px;
+  gap: clamp(2px, 0.36vw, 7px);
+  background: repeating-linear-gradient(
+    transparent 0 26px,
+    #ffffff09 26px 27px
+  );
+  margin: 14px 0;
+}
+.ridgeBars button {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  justify-content: end;
+  background: linear-gradient(transparent, #9a8acf0f);
+  border: none;
+  border-bottom: 1px solid #9a8acf40;
+  padding: 0;
+  flex: 1;
+  min-width: 0;
+  border-radius: 0;
+}
+.ridgeBars button:is(:hover, [aria-pressed="true"]) {
+  background: #a787ff2b;
+  box-shadow: 0 1px 0 var(--violet);
+}
+.ridgeBars i {
+  width: min(24px, 100%);
+  background: linear-gradient(
+    currentColor,
+    color-mix(in srgb, currentColor 40%, transparent)
+  );
+  border-top-left-radius: 3px;
+  border-top-right-radius: 3px;
+  box-shadow: inset 0 1px 0 0 #ffffff50;
+}
+.ridgeBars i.violet {
+  background:
+    repeating-linear-gradient(-45deg, transparent 0 2px, #11132230 2px 4px),
+    linear-gradient(currentColor, #9176eb65);
+}
+.recoverySeries .chartLegend {
+  font: 12px var(--mono, monospace);
+  min-height: 22px;
+  gap: 6px 16px;
+}
+.recoveryChart + .split dt {
+  text-transform: none;
+}
+.chartLegend span:before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  margin-right: 7px;
+  background: currentColor;
+}
+.chartLegend .violet:before {
+  background:
+    repeating-linear-gradient(-45deg, transparent 0 2px, #11132288 2px 4px),
+    currentColor;
+}
+.chartLegend small,
+.chartLegend button.link {
+  font: inherit;
+  margin: 0 0 0 auto;
+}
+.chartLegend button.link {
+  padding: 0;
+}
+.policyPanel label.check:has([name="level"]) {
+  margin: 3px 0;
+  padding: 13px 12px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  gap: 13px;
+}
+.policyPanel label.check:has([name="level"]:checked) {
+  background: #926ef11a;
+  border-color: #ab8cff50;
+  color: var(--text);
+}
+.policyPanel label.check:has([name="level"]:enabled):hover {
+  background: #926ef111;
+}
+.policyPanel label.check:has([name="level"]:disabled) {
+  cursor: default;
+}
+.policyPanel label.check:has([name="level"]:checked) .opsLabel {
+  color: var(--violet);
+}
+.safetyPanel.panel {
+  border-color: #f379853a;
+  background: linear-gradient(105deg, #ff738009, transparent), var(--panel);
+}
+.auditSearch {
+  width: 100%;
+  margin-top: 16px;
+}
+@media (max-width: 750px) {
+  .evidenceFirst > .stack:last-child {
+    display: contents;
+  }
+  .evidenceFirst > .stack:last-child > section:first-child {
+    order: -1;
+  }
+  .recoveryChart {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .recoveryDial {
+    width: 138px;
+  }
+  .chartLegend small,
+  .chartLegend button.link {
+    margin: 0;
+  }
+}
+@container (width < 540px) {
+  .gateSequence {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .gateSequence button {
+    display: grid;
+    grid-template-columns: 30px 1fr auto;
+    text-align: left;
+  }
+  .gateSequence button:before {
+    inset: -2px auto -2px 18px;
+    width: 1px;
+    height: auto;
+  }
+  .gateSequence button:first-child:before {
+    top: 50%;
+    left: 18px;
+  }
+  .gateSequence button:last-child:before {
+    bottom: 50%;
+  }
+  .gateSequence small {
+    margin: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ridgeBars i,
+  .compare i {
+    transition:
+      width 0.45s var(--ease),
+      height 0.45s var(--ease);
+  }
+  .autoShare {
+    transition: stroke-dasharray 0.45s var(--ease);
+  }
+  .diagnosticEvidence li,
+  .gateSequence button > span,
+  .linkedSteps .step {
+    animation: opsArrive 0.32s var(--ease);
+  }
+  @keyframes opsArrive {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}

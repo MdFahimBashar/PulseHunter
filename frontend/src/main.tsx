@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type ReactNode } from "react";
+import { useState, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import {
   LayoutDashboard,
@@ -48,6 +48,7 @@ import {
   Workflows,
 } from "./operations";
 import "./style.css";
+import "./instrument.css";
 const nav: [string, LucideIcon][] = [
   ["Overview", LayoutDashboard],
   ["Devices", Monitor],
@@ -114,7 +115,8 @@ function Overlay({
   messageInLab: string;
 }) {
   const { s, open, devices, modal, act, busy } = useApp();
-  const [query, set] = useState(""),
+  const [cursor, point] = useState(0),
+    [query, set] = useState(""),
     [code, display] = useState("");
   const close = () => modal("");
   const items = [
@@ -133,10 +135,31 @@ function Overlay({
   const found = items
     .filter((i) => i.label.toLowerCase().includes(query.toLowerCase()))
     .slice(0, 24);
-  if (name === "map")
+  const linked = name.startsWith("locate/")
+    ? s.cases.find((c) => c.id === name.slice(7))
+    : undefined;
+  if (name === "map" || name.startsWith("locate/"))
     return (
-      <Dialog title="Infrastructure by location" wide close={close}>
-        <Topology large />
+      <Dialog
+        title={
+          linked
+            ? "PH-" + linked.number + " · Current device health"
+            : "Infrastructure by location"
+        }
+        wide
+        close={close}
+      >
+        <Topology large trace={linked?.targets} />
+        {linked && (
+          <div className="mapped">
+            {linked.targets.map((id) => (
+              <button key={id} onClick={() => go("Devices/" + id)}>
+                {s.devices[id].name}
+                <ChevronRight />
+              </button>
+            ))}
+          </div>
+        )}
       </Dialog>
     );
   if (name === "search")
@@ -145,24 +168,36 @@ function Overlay({
         <div
           className="inside"
           onKeyDown={(e) => {
-            if (
-              e.key === "Enter" &&
-              found[0] &&
-              e.target instanceof HTMLInputElement
-            ) {
+            if (!(e.target instanceof HTMLInputElement) || !found.length)
+              return;
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              e.preventDefault();
+              const row =
+                (cursor + (e.key === "ArrowUp" ? -1 : 1) + found.length) %
+                found.length;
+              point(row);
+              document
+                .getElementById("match-" + row)
+                ?.scrollIntoView({ block: "nearest" });
+            }
+            if (e.key === "Enter" && found[cursor]) {
               close();
-              go(found[0].location);
+              go(found[cursor].location);
             }
           }}
         >
           <Filter
             value={query}
-            set={set}
+            set={(v) => {
+              set(v);
+              point(0);
+            }}
             placeholder="Search devices, incidents or pages"
           />
-          {found.map(({ label, icon: Icon, location }) => (
+          {found.map(({ label, icon: Icon, location }, i) => (
             <button
-              className="target"
+              className={"target match " + (cursor === i ? "selected" : "")}
+              id={"match-" + i}
               key={location}
               onClick={() => {
                 close();
@@ -221,30 +256,45 @@ function Overlay({
           </p>
         )}
         <p>
-          Choose a fault to inject into the simulated fleet. Physical devices
-          are never connected to this workspace.
+          Inject a fault and follow the evidence. Only simulated devices are
+          connected.
         </p>
-        {Object.entries(s.scenarios).map(([key, [label, desc]]) => (
-          <button
-            className="target scenario"
-            key={key}
-            disabled={busy || s.paused}
-            onClick={async () => {
-              const r = await act("scenario", { option: key });
-              if (r?.case) {
-                close();
-                go("Incidents/" + r.case);
-              }
-            }}
-          >
-            <Glyph kind={key} />
-            <span>
-              <b>{label}</b>
-              <small>{desc}</small>
-            </span>
-            <Play />
-          </button>
-        ))}
+        <div className="labState">
+          <span>{devices.length} devices</span>
+          <span>{open.length} open</span>
+          <span>
+            {s.policy.stop
+              ? "Stop active"
+              : s.paused
+                ? "Paused"
+                : s.policy.level >= 3
+                  ? "Automation enabled"
+                  : "Manual control"}
+          </span>
+        </div>
+        <div className="labGrid">
+          {Object.entries(s.scenarios).map(([key, [label, desc]]) => (
+            <button
+              className="target scenario"
+              key={key}
+              disabled={busy || s.paused}
+              onClick={async () => {
+                const r = await act("scenario", { option: key });
+                if (r?.case) {
+                  close();
+                  go("Incidents/" + r.case);
+                }
+              }}
+            >
+              <Glyph kind={key} />
+              <span>
+                <b>{label}</b>
+                <small>{desc}</small>
+              </span>
+              <Play />
+            </button>
+          ))}
+        </div>
         <div className="spread labButtons">
           <button
             disabled={busy}
@@ -301,7 +351,10 @@ function App() {
       auth(false);
       fail("");
     } catch (e) {
+      if (version !== session.current) return;
       if ((e as Error).message === "Sign in") {
+        revision.current = -1;
+        modal("");
         auth(true);
         update(undefined);
       } else fail("Connection lost. Retrying…");
@@ -314,6 +367,12 @@ function App() {
     }, 2000);
     const changed = () => {
       navigate(path());
+      tell("");
+      requestAnimationFrame(() =>
+        document
+          .querySelector<HTMLElement>(".body main")
+          ?.focus({ preventScroll: true }),
+      );
       modal("");
       show(false);
       window.scrollTo({ top: 0 });
@@ -343,11 +402,13 @@ function App() {
     if (overlay === "search")
       document.querySelector<HTMLInputElement>("dialog input")?.focus();
   }, [overlay]);
-  const [page, id = ""] = route.split("/");
+  const [page, ...parts] = route.split("/");
+  const id = parts.join("/");
   useEffect(() => {
     document.title = page + " · PulseHunter";
   }, [page]);
   const act: Execute = async (op, params = {}, msg = "") => {
+    const version = session.current;
     const signature = JSON.stringify([op, params]);
     if (inFlight.current.has(signature)) return;
     lock(true);
@@ -357,16 +418,19 @@ function App() {
         "action",
         { op, key: crypto.randomUUID(), ...params },
       );
+      if (version !== session.current) return;
       await refresh(true);
+      if (version !== session.current) return;
       if (msg) tell(msg);
       return r;
     } catch (e) {
-      tell((e as Error).message);
+      if (version === session.current) tell((e as Error).message);
     } finally {
       inFlight.current.delete(signature);
       lock(inFlight.current.size > 0);
     }
   };
+  const devices = useMemo(() => Object.values(s?.devices ?? {}), [s]);
   if (login)
     return (
       <main className="center">
@@ -374,6 +438,7 @@ function App() {
           className="panel pad"
           onSubmit={async (e) => {
             e.preventDefault();
+            session.current++;
             signIn(token);
             type("");
             await refresh(true);
@@ -382,6 +447,7 @@ function App() {
         >
           <img src="/console/mark.svg" width="36" />
           <h1>PulseHunter</h1>
+          <p>Sign in to the observer console</p>
           <label>
             Role key
             <input
@@ -400,14 +466,19 @@ function App() {
     return (
       <main className="center">
         <div className="skeleton" role="status">
+          <img width="46" alt="" src="/console/mark.svg" />
           {error || "Connecting to PulseHunter…"}
         </div>
       </main>
     );
-  const devices = Object.values(s.devices),
-    open = s.cases.filter((c) => !c.closed),
+  const open = s.cases.filter((c) => !c.closed),
     verified = s.cases
-      .filter((c) => c.closed && c.closed >= Date.now() / 1000 - 3600 * range)
+      .filter(
+        (c) =>
+          c.status === "Verified" &&
+          c.closed &&
+          c.closed >= Date.now() / 1000 - 3600 * range,
+      )
       .sort((a, b) => b.closed! - a.closed!);
   const incident = s.cases.find((c) => c.id === id);
   const admin = s.role === "Administrator",
@@ -415,6 +486,8 @@ function App() {
   function logout() {
     session.current++;
     signIn("");
+    modal("");
+    tell("");
     revision.current = -1;
     update(undefined);
     auth(true);
@@ -592,7 +665,7 @@ function App() {
               </>
             )}
           </div>
-          <main>
+          <main key={route} tabIndex={-1}>
             {(s.paused || s.policy.stop || error) && (
               <div className="banner" role="alert">
                 {error ||
@@ -633,7 +706,7 @@ function App() {
             ) : page === "Settings" ? (
               <Settings logout={logout} />
             ) : page === "Workflows" ? (
-              <Workflows key={id} initial={id} />
+              <Workflows initial={id} />
             ) : (
               <Overview />
             )}

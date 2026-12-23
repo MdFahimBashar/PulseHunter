@@ -1,3 +1,4 @@
+import "./record.css";
 import { useState } from "react";
 import {
   Monitor,
@@ -9,6 +10,7 @@ import {
   Power,
   Plus,
   ScanLine,
+  LocateFixed,
   ArrowRight,
 } from "lucide-react";
 import {
@@ -233,6 +235,8 @@ export function Profile({ d }: { d: Device }) {
   const [tab, set] = useState("Health");
   const [site, location] = useState(d.location),
     [team, department] = useState(d.department);
+  const [sample, seek] = useState<number>();
+  const reading = d.history.find((x) => x.at === sample) ?? d.history.at(-1);
   const related = s.cases.filter((c) => c.targets.includes(d.id));
   return (
     <>
@@ -274,7 +278,12 @@ export function Profile({ d }: { d: Device }) {
       <div className="split profile">
         <section className="panel pad">
           <Pill value={status(d)} />
-          <Computer d={d} />
+          <div className={"deviceScene " + tone(status(d))}>
+            <Computer d={d} />
+            <span className="deviceCaption">
+              {d.kind} / {d.name}
+            </span>
+          </div>
           <h2>{d.model}</h2>
           <p>{d.os}</p>
           <Facts
@@ -352,7 +361,7 @@ export function Profile({ d }: { d: Device }) {
                     {(["cpu", "ram", "free"] as const).map((k, i) => (
                       <div key={k}>
                         {["CPU", "Memory", "Free space"][i]}
-                        <strong>{d[k]}%</strong>
+                        <strong>{reading?.[k]}%</strong>
                         <Spark
                           data={d.history.map((x) => x[k])}
                           label={k + " by sample"}
@@ -366,6 +375,32 @@ export function Profile({ d }: { d: Device }) {
                   {d.history.length} samples · chronological, independently
                   scaled
                 </small>
+                {reading && d.history.length > 1 && (
+                  <div className="scrub">
+                    <div className="spread">
+                      <time>{stamp(reading.at)}</time>
+                      {sample === reading.at ? (
+                        <button
+                          className="link"
+                          onClick={() => seek(undefined)}
+                        >
+                          Return to latest
+                        </button>
+                      ) : (
+                        <span className="micro">Latest sample</span>
+                      )}
+                    </div>
+                    <input
+                      aria-label="Inspect telemetry sample"
+                      type="range"
+                      min="0"
+                      max={d.history.length - 1}
+                      value={d.history.indexOf(reading)}
+                      aria-valuetext={stamp(reading.at)}
+                      onChange={(e) => seek(d.history[+e.target.value].at)}
+                    />
+                  </div>
+                )}
               </section>
               <section className="panel pad">
                 <h2>Hardware evidence</h2>
@@ -496,7 +531,7 @@ export function Incidents({
   const cases = s.cases.filter(
     (c) =>
       (knowledge
-        ? c.closed
+        ? c.status === "Verified"
         : filter === "All" ||
           (filter === "Open" && !c.closed) ||
           c.status === filter) &&
@@ -529,7 +564,18 @@ export function Incidents({
         />
         {!knowledge && (
           <Toggle
-            items={["All", "Open", "Approval", "Escalated", "Verified"]}
+            items={
+              s.demo
+                ? ["All", "Open", "Approval", "Escalated", "Verified"]
+                : [
+                    "All",
+                    "Open",
+                    "Escalated",
+                    "Unconfirmed",
+                    "Awaiting verification",
+                    "Resolved",
+                  ]
+            }
             value={filter}
             set={select}
           />
@@ -545,7 +591,16 @@ export function Incidents({
                 className="panel pad"
                 onClick={() => set(p.title)}
               >
-                <Glyph kind={k} />
+                <span className="spread full">
+                  <Glyph kind={k} />
+                  <span className="micro">
+                    {String(cases.filter((c) => c.kind === k).length).padStart(
+                      2,
+                      "0",
+                    )}{" "}
+                    / {cases.length}
+                  </span>
+                </span>
                 <b>
                   {p.action} · v{p.version}
                 </b>
@@ -572,10 +627,85 @@ function formatValue(key: string, v: unknown) {
     (key === "startup" ? " ms" : ["cpu", "ram"].includes(key) ? "%" : "")
   );
 }
+// Every stop is an event in the durable record. Repeated attempts remain visible.
+function IncidentTrace({ c }: { c: Incident }) {
+  const [selected, inspect] = useState<number>();
+  const i = selected ?? c.events.length - 1;
+  const current = c.events[i];
+  if (!current) return null;
+  return (
+    <section
+      className={"panel caseTrace " + tone(c.status)}
+      aria-label="Incident evidence"
+    >
+      <div className="spread">
+        <span className="micro">
+          PH-{c.number} &nbsp; / &nbsp; {c.events.length} events
+        </span>
+        <button
+          className="link"
+          onClick={() =>
+            inspect(selected === undefined ? c.events.length - 1 : undefined)
+          }
+        >
+          {selected === undefined ? "Inspect latest event" : "Event summary"}
+        </button>
+      </div>
+      <div className="track">
+        {c.events.map((e, n) => {
+          const kind = /failed|rolled back|limit reached/i.test(e.title)
+            ? "bad"
+            : /verified|passed|confirmed resolution/i.test(e.title)
+              ? "ok"
+              : "";
+          return (
+            <button
+              type="button"
+              aria-label={"Event " + (n + 1) + " · " + e.title}
+              title={stamp(e.at) + " · " + e.title}
+              className={kind}
+              key={n}
+              aria-pressed={i === n}
+              onClick={() => inspect(n)}
+            >
+              <i />
+            </button>
+          );
+        })}
+      </div>
+      <div className="traceRead" key={i}>
+        <time>{stamp(current.at).split(", ").at(-1)}</time>
+        {selected !== undefined ? (
+          <>
+            <b>{current.title}</b>
+            <span>{current.detail}</span>
+          </>
+        ) : (
+          <>
+            <b>
+              {c.targets.length === 1
+                ? "1 affected device"
+                : c.targets.length + " affected devices"}
+            </b>
+            <span>
+              {c.attempts} repair {c.attempts === 1 ? "attempt" : "attempts"} ·{" "}
+              {c.events.filter((e) => e.title === "Rolled back").length}{" "}
+              rollbacks
+            </span>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
 export function IncidentPage({ c }: { c: Incident }) {
-  const { s, act, operate, admin, busy } = useApp();
+  const { s, act, operate, admin, busy, modal } = useApp();
   const p = s.catalog[c.kind];
   const first = s.devices[c.targets[0]];
+  const verified = c.status === "Verified";
+  const human = c.status === "Resolved";
+  const waiting = c.status === "Awaiting verification";
+  const missing = c.status === "Unconfirmed";
   const eligible =
     !s.paused &&
     !s.policy.stop &&
@@ -590,11 +720,16 @@ export function IncidentPage({ c }: { c: Incident }) {
         sub={"PH-" + c.number + " · Detected " + stamp(c.opened)}
       >
         <Pill value={c.status} />
+        <button onClick={() => modal("locate/" + c.id)}>
+          <LocateFixed />
+          Locate
+        </button>
         <button onClick={() => go("AI technician/" + first.id)}>
           <Bot />
           Investigate
         </button>
       </Heading>
+      <IncidentTrace key={c.events.length} c={c} />
       <div className="split detail">
         <div className="stack">
           <section className="panel pad">
@@ -603,7 +738,7 @@ export function IncidentPage({ c }: { c: Incident }) {
               Recorded events ·{" "}
               {first.sim ? "Virtual device" : "Windows observer"}
             </p>
-            <div className="timeline">
+            <div className="timeline caseLog">
               {c.events.map((item, i) => (
                 <div
                   key={i}
@@ -634,19 +769,68 @@ export function IncidentPage({ c }: { c: Incident }) {
           </section>
         </div>
         <div className="stack">
-          <section className="panel pad actionBox">
+          <section
+            className={"panel pad actionBox " + (verified ? "confirmed" : "")}
+          >
+            {verified && (
+              <div aria-hidden className="seal" key={c.closed}>
+                <ShieldCheck />
+              </div>
+            )}
             <Glyph kind={c.kind} color={tone(c.status)} />
             <h2>
-              {c.closed
-                ? "Recovery verified"
-                : c.status === "Escalated"
-                  ? "Human review required"
-                  : c.attempts
-                    ? "Alternative procedure"
-                    : "Proposed recovery"}
+              {human
+                ? "Confirmed by " + c.confirmedBy
+                : waiting
+                  ? "Verify the device"
+                  : missing
+                    ? "Evidence incomplete"
+                    : c.status === "Queued"
+                      ? "Recovery queued"
+                      : verified
+                        ? "Recovery verified"
+                        : c.status === "Escalated"
+                          ? "Human review required"
+                          : c.attempts
+                            ? "Alternative procedure"
+                            : "Proposed recovery"}
             </h2>
             {c.action && <h3>{c.action}</h3>}
-            <p>{c.closed ? p.verify : p.guidance}</p>
+            <p>
+              {human
+                ? "A person confirmed the symptom has cleared. PulseHunter made no changes."
+                : waiting
+                  ? "The latest reading cleared this symptom. Check the device independently before confirming resolution."
+                  : missing
+                    ? "Waiting for sufficient telemetry to determine whether the original symptom persists."
+                    : verified
+                      ? p.verify
+                      : p.guidance}
+            </p>
+            {waiting && operate && (
+              <Confirm
+                key={c.clearance}
+                disabled={!first.online || busy || !c.clearance}
+                label="Confirm resolution"
+                onClick={() =>
+                  act(
+                    "confirm",
+                    { target: c.id, option: c.clearance },
+                    "Human verification recorded",
+                  )
+                }
+              >
+                I verified the device
+              </Confirm>
+            )}
+            {!first.sim && (
+              <p>
+                Observation only ·{" "}
+                {first.online
+                  ? "Last reading " + age(first.last)
+                  : "Observer offline"}
+              </p>
+            )}
             {c.status === "Approval" && (
               <>
                 <div className="notice">
@@ -692,7 +876,7 @@ export function IncidentPage({ c }: { c: Incident }) {
             {c.status === "Queued" && (
               <p role="status">Approved · Waiting for an available worker</p>
             )}
-            {c.closed &&
+            {verified &&
               admin &&
               p.risk === "Low" &&
               !s.approved[c.kind] &&
@@ -710,7 +894,7 @@ export function IncidentPage({ c }: { c: Incident }) {
                   Review for automation
                 </Confirm>
               )}
-            {c.closed && s.approved[c.kind] && (
+            {verified && s.approved[c.kind] && (
               <p>Primary procedure v{p.version} reviewed for automation.</p>
             )}
             <details>
@@ -769,7 +953,10 @@ export function IncidentPage({ c }: { c: Incident }) {
                   ])}
               />
               <small>
-                {first.name} · {c.auto ? "Automatic" : "Approved"} recovery
+                {first.name} ·{" "}
+                {human
+                  ? "Observed change"
+                  : (c.auto ? "Automatic" : "Approved") + " recovery"}
               </small>
             </section>
           )}

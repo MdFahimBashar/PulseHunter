@@ -2,12 +2,14 @@ import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 test.use({ baseURL: process.env.PH_TEST_URL });
 const shot = async (p: Page, name: string, fullPage = false) => {
-  if (process.env.PH_SHOTS)
+  if (process.env.PH_SHOTS) {
+    await p.locator(".toast").waitFor({ state: "hidden" });
     await p.screenshot({
       path: process.env.PH_SHOTS + "/" + name + ".png",
       fullPage,
       animations: "disabled",
     });
+  }
 };
 async function visit(p: Page, path: string, title: string) {
   await p.goto("/#" + path);
@@ -116,8 +118,11 @@ test("first action fails, rollback, alternative approval, pause and reset", asyn
     p.getByRole("heading", { name: "Reconnect virtual queue" }),
   ).toBeVisible();
   await shot(p, "alternative", true);
+  await p.getByRole("button", {name:/Event .*Rolled back/}).click();
+  await expect(button(p,"Event summary")).toBeVisible();
   await button(p, "Approve repair").click();
   await expect(p.getByText("Verification passed")).toBeVisible();
+  await expect(button(p,"Inspect latest event")).toBeVisible();
   await button(p, "Simulation lab").click();
   await button(p, "Pause").click();
   await expect(

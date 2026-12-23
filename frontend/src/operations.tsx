@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import {
   go,
   useApp,
@@ -12,6 +12,7 @@ import {
   WindowSelect,
   DeviceSelect,
   stamp,
+  tone,
   type Run,
   type Answer,
   type Device,
@@ -22,7 +23,13 @@ import {
   Clock3,
   Play,
   Trash2,
-  Sparkles,
+  Radio,
+  Activity,
+  HardDrive,
+  GitCompareArrows,
+  SearchCheck,
+  Network,
+  ClipboardCheck,
   Plus,
   Monitor,
   ListChecks,
@@ -30,6 +37,75 @@ import {
   Ban,
 } from "lucide-react";
 import { request } from "./transport";
+import "./experiences.css";
+
+function ReadingTrace({ device }: { device: Device }) {
+  const samples = device.history.slice(-60);
+  if (samples.length < 2) return null;
+  const point = (i: number, v: number) =>
+    (300 * i) / (samples.length - 1) +
+    "," +
+    (70 - Math.min(100, Math.max(0, v)) * 0.65);
+  const cpu = samples.map((r, i) => point(i, r.cpu)).join(" ");
+  const ram = samples.map((r, i) => point(i, r.ram)).join(" ");
+  return (
+    <figure className="readingTrace">
+      <svg
+        viewBox="0 0 300 75"
+        preserveAspectRatio="none"
+        aria-label="CPU and memory usage from zero to 100 percent"
+        role="img"
+      >
+        {samples.map((r, i) => (
+          <line
+            key={i}
+            x1={(300 * i) / (samples.length - 1)}
+            x2={(300 * i) / (samples.length - 1)}
+            y1={70 - r.cpu * 0.65}
+            y2={70 - r.ram * 0.65}
+            stroke="currentColor"
+            opacity=".24"
+          />
+        ))}
+        <polyline points={cpu} stroke="var(--violet)" />
+        <polyline points={ram} stroke="var(--green)" />
+      </svg>
+      <figcaption className="spread wrap">
+        <span className="violet">CPU {samples.at(-1)!.cpu}%</span>
+        <span className="green">Memory {samples.at(-1)!.ram}%</span>
+        <span>{samples.length} samples</span>
+      </figcaption>
+    </figure>
+  );
+}
+const evidenceMarks: Record<string, typeof Radio> = {
+  "Device snapshot": Monitor,
+  "Hardware assessment": HardDrive,
+  "Configuration comparison": GitCompareArrows,
+  "Performance history": Activity,
+  "Incident evidence": SearchCheck,
+  "Fleet comparison": Network,
+  "Last verified procedure": ClipboardCheck,
+};
+function Evidence({ lines }: { lines: string[][] }) {
+  return (
+    <ol className="diagnosticEvidence">
+      {lines.map(([name, detail], i) => {
+        const Mark = evidenceMarks[name] || Radio;
+        return (
+          <li key={name + i}>
+            <Mark aria-hidden />
+            <div>
+              <b>{name}</b>
+              <p>{detail}</p>
+            </div>
+            <span className="opsLabel">{String(i + 1).padStart(2, "0")}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 export function Technician({
   target,
@@ -53,16 +129,16 @@ export function Technician({
   const [replies, put] = useState<{ q: string; reply: Answer; at: number }[]>(
     [],
   );
-  const d = s.devices[device];
+  const d = s.devices[device] || devices[0];
   async function ask(question: string) {
-    if (!question.trim() || busy) return;
+    if (!question.trim() || busy || !s.policy.level || !d) return;
     pending(true);
     fail("");
     track([]);
     try {
       const reply = await request<Answer>(
         "ask?stream=true",
-        { device, question, ai },
+        { device: d.id, question, ai },
         (line) => track((history) => [...history, line]),
       );
       if (reply) {
@@ -94,19 +170,32 @@ export function Technician({
       {!d ? (
         <Empty>Enroll a device to start an investigation</Empty>
       ) : (
-        <div className={"split detail " + (employee ? "employee" : "")}>
+        <div
+          className={"split detail diagnostic " + (employee ? "employee" : "")}
+        >
           <div className="stack">
             <section className="panel pad ask">
-              <div className="row">
-                <Glyph kind={Sparkles} />
-                <h2>What’s happening?</h2>
+              <div className="spread wrap">
+                <div className="row">
+                  <Glyph kind={Radio} />
+                  <h2>What’s happening?</h2>
+                </div>
+                <span className="opsLabel">
+                  {employee
+                    ? "Guided help"
+                    : d.online
+                      ? "Connected"
+                      : "Last reading"}
+                </span>
               </div>
               <DeviceSelect
-                value={device}
+                value={d.id}
                 set={(v) => {
                   if (!busy) {
                     choose(v);
                     put([]);
+                    fail("");
+                    set("");
                   }
                 }}
               />
@@ -123,25 +212,33 @@ export function Technician({
                   placeholder="Describe a symptom or ask about recent changes…"
                   aria-label="Problem"
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
+                    if (
+                      e.key === "Enter" &&
+                      !e.shiftKey &&
+                      !e.nativeEvent.isComposing
+                    ) {
                       e.preventDefault();
                       ask(text);
                     }
                   }}
                   onChange={(e) => set(e.target.value)}
                 />
-                <button
-                  className="primary"
-                  disabled={!s.policy.level || busy || !text.trim()}
-                >
-                  {busy ? "Checking…" : "Investigate"}
-                  <ArrowUp />
-                </button>
+                <div className="spread wrap">
+                  <small>{text.length} / 500</small>
+                  <button
+                    className="primary"
+                    disabled={!s.policy.level || busy || !text.trim()}
+                  >
+                    {busy ? "Checking…" : "Investigate"}
+                    <ArrowUp />
+                  </button>
+                </div>
               </form>
               {s.provider && (
                 <label className="check">
                   <input
                     type="checkbox"
+                    disabled={busy}
                     checked={ai}
                     onChange={(e) => toggle(e.target.checked)}
                   />
@@ -172,31 +269,22 @@ export function Technician({
               {busy && progress.length > 0 && (
                 <section className="panel pad">
                   <h2>Investigation in progress</h2>
-                  <div className="timeline">
-                    {progress.map(([a, b]) => (
-                      <div key={a}>
-                        <b>{a}</b>
-                        <p>{b}</p>
-                      </div>
-                    ))}
-                  </div>
+                  <Evidence lines={progress} />
                 </section>
               )}
               {replies.map(({ q, reply, at }) => (
-                <section className="panel pad" key={at}>
-                  <small>
+                <section className="panel pad findings" key={at}>
+                  <small className="opsLabel">
                     {reply.source} · {stamp(at)}
                   </small>
                   <h2>{q}</h2>
                   <p className="answer">{reply.message}</p>
-                  <div className="timeline">
-                    {reply.lines.map(([a, b]) => (
-                      <div key={a}>
-                        <b>{a}</b>
-                        <p>{b}</p>
-                      </div>
-                    ))}
-                  </div>
+                  <details open={!employee}>
+                    <summary>
+                      Evidence · {reply.lines.length} observations
+                    </summary>
+                    <Evidence lines={reply.lines} />
+                  </details>
                   {reply.case && !employee && (
                     <button
                       className="primary"
@@ -213,6 +301,7 @@ export function Technician({
             <div className="stack">
               <section className="panel pad">
                 <h2>Device context</h2>
+                <ReadingTrace device={d} />
                 <Facts
                   rows={[
                     ["Name", d.name],
@@ -232,7 +321,7 @@ export function Technician({
                 </header>
                 <Cases
                   compact
-                  items={open.filter((c) => c.targets.includes(device))}
+                  items={open.filter((c) => c.targets.includes(d.id))}
                 />
               </section>
             </div>
@@ -244,12 +333,19 @@ export function Technician({
 }
 function Report({ run: r }: { run: Run }) {
   const { s } = useApp();
-  const failed = r.results.filter((i) =>
-    i.steps.some((z) => z.state === "Failed"),
+  const [focus, choose] = useState("");
+  const failed = new Set(
+    r.results.filter((i) => i.steps.some((z) => z.state === "Failed")),
   );
+  const showing = focus
+    ? r.results.filter((row) =>
+        row.steps.some((j) => j.name === focus && j.state === "Failed"),
+      )
+    : r.results;
   return (
-    <section className="panel pad">
-      <div className="spread">
+    <section className="panel pad runReport">
+      <small className="opsLabel">Report · {r.id}</small>
+      <div className="spread wrap">
         <h2>{r.plan.name}</h2>
         <Pill value={r.status} />
       </div>
@@ -259,19 +355,84 @@ function Report({ run: r }: { run: Run }) {
       </p>
       <p>
         {r.status === "Queued"
-          ? "Waiting for results"
-          : failed.length + " of " + r.results.length + " devices blocked"}
+          ? s.policy.stop || s.paused
+            ? "Further checks suspended"
+            : "Waiting for results"
+          : failed.size + " of " + r.results.length + " devices blocked"}
       </p>
-      {[...r.results]
-        .sort((a, b) => +failed.includes(b) - +failed.includes(a))
+      <div
+        className="gateSequence"
+        role="group"
+        aria-label="Ordered dependencies. Select a failed step to isolate affected devices."
+      >
+        {r.plan.steps.map((step, i) => {
+          const name = s.checks[step] ?? step;
+          const states = r.results.map(
+            (row) => row.steps.find((j) => j.name === name)?.state,
+          );
+          const lost = states.filter((k) => k === "Failed").length;
+          const passed = states.filter((k) => k === "Passed").length;
+          const held = states.filter((k) => k === "Skipped").length;
+          const state = lost
+            ? "Failed"
+            : held
+              ? "Skipped"
+              : passed
+                ? "Passed"
+                : "Queued";
+          return (
+            <button
+              key={step}
+              className={tone(state)}
+              aria-label={
+                name +
+                " · " +
+                passed +
+                " passed, " +
+                lost +
+                " failed, " +
+                held +
+                " skipped"
+              }
+              title={name}
+              disabled={!lost}
+              aria-pressed={focus === name}
+              onClick={() => choose(focus === name ? "" : name)}
+            >
+              <span>{String(i + 1).padStart(2, "0")}</span>
+              <b>{name}</b>
+              <small>
+                {lost
+                  ? lost + " failed"
+                  : held
+                    ? held + " skipped"
+                    : passed
+                      ? passed + " passed"
+                      : r.status === "Queued"
+                        ? "Pending"
+                        : "No result"}
+              </small>
+            </button>
+          );
+        })}
+      </div>
+      {r.results.length > 1 && failed.size > 0 && (
+        <button className="link" onClick={() => choose("")} disabled={!focus}>
+          {focus
+            ? "Clear filter · " + focus
+            : "Select a failed step to isolate affected devices"}
+        </button>
+      )}
+      {[...showing]
+        .sort((a, b) => +failed.has(b) - +failed.has(a))
         .map((i, n) => (
-          <details key={i.device} open={n === 0}>
+          <details key={focus + i.device} open={n === 0}>
             <summary>
-              {s.devices[i.device]?.name} ·{" "}
+              {s.devices[i.device]?.name || i.device} ·{" "}
               {i.steps.find((j) => j.state === "Failed")?.name || "Passed"}
             </summary>
             {i.steps.map((j) => (
-              <div className="step" key={j.name}>
+              <div className={"step gateDetail " + tone(j.state)} key={j.name}>
                 <span>
                   <b>{j.name}</b>
                   <small>{j.detail}</small>
@@ -281,6 +442,46 @@ function Report({ run: r }: { run: Run }) {
             ))}
           </details>
         ))}
+    </section>
+  );
+}
+// The state feed only includes recent and queued reports. Key this component
+// by run ID so that an old, slower response cannot replace the selection.
+function ArchivedReport({ id }: { id: string }) {
+  const [report, load] = useState<Run | null>();
+  const [attempt, retry] = useState(0);
+  useEffect(() => {
+    let active = true;
+    request<Run>("runs/" + encodeURIComponent(id))
+      .then((r) => {
+        if (active) load(r?.id === id ? r : null);
+      })
+      .catch(() => {
+        if (active) load(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, attempt]);
+  if (report) return <Report run={report} />;
+  return (
+    <section className="panel pad" role="status">
+      <h2>
+        {report === null
+          ? "Readiness evidence unavailable"
+          : "Retrieving readiness evidence…"}
+      </h2>
+      <p className="opsLabel">Run {id}</p>
+      {report === null && (
+        <button
+          onClick={() => {
+            load(undefined);
+            retry(attempt + 1);
+          }}
+        >
+          Retry
+        </button>
+      )}
     </section>
   );
 }
@@ -295,22 +496,25 @@ export function Workflows({ initial }: { initial: string }) {
       ? ["online", "dns", "app", "workflow", "print"]
       : ["online", "capacity", "service"],
   );
-  const [active, pick] = useState(initial);
+  const pick = (id: string) => go("Workflows/" + encodeURIComponent(id));
   const options = [
     "All",
     ...new Set(devices.flatMap((d) => [d.group, d.department, d.location])),
   ];
-  const run = s.runs.find((r) => r.id === active) || s.runs[0];
+  const run = initial ? s.runs.find((r) => r.id === initial) : s.runs[0];
   return (
     <>
       <Heading
         title="Workflows"
         sub="Ordered checks stop at the first failed dependency."
       />
-      <div className="split">
+      <div className={"split " + (initial ? "evidenceFirst" : "")}>
         <div className="stack">
-          <section className="panel pad">
-            <h2>Readiness check</h2>
+          <section className="panel pad runEditor">
+            <div className="spread">
+              <h2>Readiness check</h2>
+              <span className="opsLabel">Builder</span>
+            </div>
             <label>
               Workflow name
               <input
@@ -341,39 +545,41 @@ export function Workflows({ initial }: { initial: string }) {
               </select>
             </label>
             <h3>Steps · in execution order</h3>
-            {steps.map((k, i) => (
-              <div className="step" key={k}>
-                <span className="row">
-                  <span className="number">{i + 1}</span>
-                  {s.checks[k]}
-                </span>
-                <div className="row">
-                  {i > 1 && (
-                    <button
-                      className="icon bare"
-                      title={"Move up " + s.checks[k]}
-                      onClick={() => {
-                        const a = [...steps];
-                        a.splice(i, 1);
-                        a.splice(i - 1, 0, k);
-                        update(a);
-                      }}
-                    >
-                      <ArrowUp />
-                    </button>
-                  )}
-                  {i > 0 && (
-                    <button
-                      className="icon bare"
-                      title={"Remove " + s.checks[k]}
-                      onClick={() => update(steps.filter((x) => x !== k))}
-                    >
-                      <Trash2 />
-                    </button>
-                  )}
+            <div className="linkedSteps">
+              {steps.map((k, i) => (
+                <div className="step" key={k}>
+                  <span className="row">
+                    <span className="number">{i + 1}</span>
+                    {s.checks[k]}
+                  </span>
+                  <div className="row">
+                    {i > 1 && (
+                      <button
+                        className="icon bare"
+                        title={"Move up " + s.checks[k]}
+                        onClick={() => {
+                          const a = [...steps];
+                          a.splice(i, 1);
+                          a.splice(i - 1, 0, k);
+                          update(a);
+                        }}
+                      >
+                        <ArrowUp />
+                      </button>
+                    )}
+                    {i > 0 && (
+                      <button
+                        className="icon bare"
+                        title={"Remove " + s.checks[k]}
+                        onClick={() => update(steps.filter((x) => x !== k))}
+                      >
+                        <Trash2 />
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
             <div className="suggestions">
               {Object.keys(s.checks)
                 .filter(
@@ -424,6 +630,7 @@ export function Workflows({ initial }: { initial: string }) {
                 !devices.length
               }
               onClick={async () => {
+                const startedAt = location.hash;
                 const res = await act(
                   "run",
                   {
@@ -435,7 +642,7 @@ export function Workflows({ initial }: { initial: string }) {
                   },
                   "Readiness run submitted",
                 );
-                if (res?.run) pick(res.run);
+                if (res?.run && startedAt === location.hash) pick(res.run);
               }}
             >
               <Play />
@@ -469,7 +676,9 @@ export function Workflows({ initial }: { initial: string }) {
         </div>
         <div className="stack">
           {run ? (
-            <Report run={run} />
+            <Report key={run.id} run={run} />
+          ) : initial ? (
+            <ArchivedReport key={initial} id={initial} />
           ) : (
             <section className="panel pad">
               <Glyph kind={ListChecks} />
@@ -495,7 +704,8 @@ export function Workflows({ initial }: { initial: string }) {
               </header>
               {s.runs.map((r) => (
                 <button
-                  className="target"
+                  className={"target " + (run?.id === r.id ? "selected" : "")}
+                  aria-current={run?.id === r.id || undefined}
                   key={r.id}
                   onClick={() => pick(r.id)}
                 >
@@ -513,11 +723,30 @@ export function Workflows({ initial }: { initial: string }) {
     </>
   );
 }
+function moveSelection(event: KeyboardEvent<HTMLDivElement>) {
+  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+  const buttons = Array.from(event.currentTarget.querySelectorAll("button"));
+  const i = buttons.indexOf(event.target as HTMLButtonElement);
+  if (i < 0) return;
+  event.preventDefault();
+  const next =
+    event.key === "Home"
+      ? 0
+      : event.key === "End"
+        ? buttons.length - 1
+        : i + (event.key === "ArrowRight" ? 1 : -1);
+  const button = buttons[Math.min(buttons.length - 1, Math.max(0, next))];
+  if (button !== buttons[i]) {
+    button.focus();
+    if (button.ariaPressed !== "true") button.click();
+  }
+}
 export function Deployments() {
-  const { s, devices, act, admin } = useApp();
+  const { s, devices, act, admin, busy } = useApp();
   const [scope, set] = useState("Pilot");
   const rows = devices.filter((d) => d.group === scope && !d.revoked);
   const [selected, pick] = useState("");
+  const [holdsOnly, filter] = useState(false);
   const blocked = (d: Device) =>
     !d.online ||
     d.faults.length ||
@@ -544,7 +773,11 @@ export function Deployments() {
         <Select
           label="Test group"
           value={scope}
-          set={set}
+          set={(v) => {
+            set(v);
+            pick("");
+            filter(false);
+          }}
           options={["Pilot", "Standard"]}
         />
       </Heading>
@@ -567,7 +800,9 @@ export function Deployments() {
               />
               <button
                 className="primary"
-                disabled={!admin || s.paused || s.policy.stop || !rows.length}
+                disabled={
+                  busy || !admin || s.paused || s.policy.stop || !rows.length
+                }
                 onClick={() =>
                   act(
                     "candidate",
@@ -608,11 +843,45 @@ export function Deployments() {
       )}
       <div className="split">
         <section className="panel pad">
-          <h2>Current fleet</h2>
-          <Pill value={ok ? "Proceed" : "Hold"} />
+          <div className="spread">
+            <h2>Current fleet</h2>
+            <Pill value={ok ? "Proceed" : "Hold"} />
+          </div>
+          {rows.length > 0 && (
+            <div
+              className="rolloutGrid"
+              onKeyDown={moveSelection}
+              role="group"
+              aria-label="Inspect devices with left and right arrow keys"
+            >
+              {rows.map((x) => {
+                const text = x.name + " · " + (blocked(x) ? "Hold" : "Passed");
+                return (
+                  <button
+                    key={x.id}
+                    type="button"
+                    tabIndex={x === d ? 0 : -1}
+                    className={blocked(x) ? "red" : "green"}
+                    onClick={() => {
+                      pick(x.id);
+                      filter(false);
+                    }}
+                    aria-pressed={x === d}
+                    aria-label={text}
+                    title={text}
+                  >
+                    <span />
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <h2>
             {failures.length
-              ? failures.length + " devices need review"
+              ? failures.length +
+                (failures.length === 1
+                  ? " device needs review"
+                  : " devices need review")
               : changed
                 ? "No regression detected"
                 : "No candidate change"}
@@ -624,7 +893,20 @@ export function Deployments() {
           </p>
           {d && (
             <>
-              <h3>{d.name} · startup time</h3>
+              <div className="spread wrap">
+                <h3>{d.name} · startup time</h3>
+                {d.startup && d.baseline.startup ? (
+                  <span
+                    className={
+                      "opsLabel " +
+                      (d.startup > d.baseline.startup * 1.25 ? "red" : "gray")
+                    }
+                  >
+                    {d.startup > d.baseline.startup ? "+" : ""}
+                    {((100 * d.startup) / d.baseline.startup - 100).toFixed(1)}%
+                  </span>
+                ) : null}
+              </div>
               {!!blocked(d) && (
                 <p className="amber">
                   {!d.online
@@ -709,11 +991,21 @@ export function Deployments() {
         <section className="panel">
           <header>
             <h2>{scope} group</h2>
+            {rows.length > 0 && (
+              <button
+                className="link"
+                aria-pressed={holdsOnly}
+                onClick={() => filter(!holdsOnly)}
+              >
+                {holdsOnly ? "Show all" : "Holds only · " + failures.length}
+              </button>
+            )}
           </header>
           {!rows.length && (
             <Empty>Add a device to this group from its profile</Empty>
           )}
-          {[...rows]
+          {holdsOnly && !failures.length && <Empty>No devices on hold</Empty>}
+          {[...(holdsOnly ? failures : rows)]
             .sort((a, b) => +!!blocked(b) - +!!blocked(a))
             .map((x) => (
               <button
@@ -738,6 +1030,143 @@ export function Deployments() {
     </>
   );
 }
+function RecoveryChart() {
+  const { verified, range } = useApp();
+  const [selected, pick] = useState<number>();
+  const bins = range === 24 ? 24 : range / 24;
+  const duration = (range * 3600) / bins;
+  const now = Date.now() / 1000;
+  const series = Array.from({ length: bins }, () => ({ auto: 0, approved: 0 }));
+  for (const c of verified) {
+    const index = Math.min(
+      bins - 1,
+      bins - 1 - Math.floor((now - c.closed!) / duration),
+    );
+    if (index >= 0) series[index][c.auto ? "auto" : "approved"]++;
+  }
+  const max = Math.max(1, ...series.map((d) => d.auto + d.approved));
+  const auto = verified.filter((c) => c.auto).length;
+  const share = verified.length ? auto / verified.length : 0;
+  const formatter = new Intl.DateTimeFormat(
+    "en-CA",
+    range === 24
+      ? { hour: "2-digit", minute: "2-digit", hour12: false }
+      : {
+          month: "short",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        },
+  );
+  const interval = (i: number) => {
+    const from = now - (bins - i) * duration;
+    return (
+      formatter.format(from * 1000) +
+      " – " +
+      formatter.format((from + duration) * 1000)
+    );
+  };
+  const point = selected !== undefined ? series[selected] : undefined;
+  return (
+    <section className="panel pad recoveryChart">
+      <div className="recoveryDial">
+        <svg viewBox="0 0 180 180" aria-hidden>
+          <circle
+            cx="90"
+            cy="90"
+            r="84"
+            pathLength="240"
+            strokeDasharray="1 2"
+            strokeWidth="5"
+            stroke="var(--quiet)"
+            opacity=".45"
+          />
+          <circle
+            cx="90"
+            cy="90"
+            r="70"
+            pathLength="100"
+            strokeWidth="13"
+            stroke={verified.length ? "var(--violet)" : "var(--line)"}
+          />
+          <circle
+            className="autoShare"
+            cx="90"
+            cy="90"
+            r="70"
+            pathLength="100"
+            strokeDasharray={share * 100 + " 100"}
+            strokeWidth="13"
+            transform="rotate(-90 90 90)"
+            stroke="var(--green)"
+          />
+        </svg>
+        <div>
+          <strong>{verified.length}</strong>
+          <span>Verified</span>
+        </div>
+      </div>
+      <div className="recoverySeries">
+        <div className="spread wrap">
+          <h2>Verified recoveries</h2>
+          <span className="opsLabel">
+            {range === 24 ? "Hourly" : "Daily"} · peak{" "}
+            {max === 1 && !verified.length ? 0 : max}
+          </span>
+        </div>
+        <div
+          className="ridgeBars"
+          role="group"
+          onKeyDown={moveSelection}
+          aria-label="Recovery intervals. Use the left and right arrow keys to inspect totals."
+        >
+          {series.map((d, i) => (
+            <button
+              key={i}
+              tabIndex={i === (selected ?? 0) ? 0 : -1}
+              onClick={() => pick(selected === i ? undefined : i)}
+              aria-pressed={selected === i}
+              aria-label={
+                interval(i) +
+                " · " +
+                d.auto +
+                " automatic, " +
+                d.approved +
+                " approved"
+              }
+              title={
+                interval(i) + " · " + (d.auto + d.approved) + " recoveries"
+              }
+            >
+              <i
+                className="green"
+                style={{ height: (100 * d.auto) / max + "%" }}
+              />
+              <i
+                className="violet"
+                style={{ height: (100 * d.approved) / max + "%" }}
+              />
+            </button>
+          ))}
+        </div>
+        <div className="spread wrap chartLegend" aria-live="polite">
+          <span className="green">{point ? point.auto : auto} automatic</span>
+          <span className="violet">
+            {point ? point.approved : verified.length - auto} approved
+          </span>
+          {selected === undefined ? (
+            <small>Last {range === 24 ? "24 hours" : bins + " days"}</small>
+          ) : (
+            <button className="link" onClick={() => pick(undefined)}>
+              {interval(selected)} ×
+            </button>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
 export function Impact() {
   const { s, verified, open, range } = useApp();
   const { minutes, rate } = s.policy;
@@ -747,19 +1176,16 @@ export function Impact() {
   const recent = s.cases.filter(
     (c) => c.opened >= Date.now() / 1000 - range * 3600,
   );
-  const departments = [
-    ...new Set(
-      recent.flatMap((c) => c.targets.map((id) => s.devices[id].department)),
-    ),
-  ];
-  const max = Math.max(
-    ...departments.map(
-      (k) =>
-        recent.filter((c) =>
-          c.targets.some((i) => s.devices[i].department === k),
-        ).length,
-    ),
-  );
+  const counts = new Map<string, number>();
+  for (const c of recent) {
+    for (const dep of new Set(
+      c.targets.map((id) => s.devices[id].department),
+    )) {
+      counts.set(dep, (counts.get(dep) || 0) + 1);
+    }
+  }
+  const departments = [...counts].sort((a, b) => b[1] - a[1]);
+  const max = departments[0]?.[1] || 1;
   return (
     <>
       <Heading
@@ -772,9 +1198,13 @@ export function Impact() {
       >
         <WindowSelect />
       </Heading>
+      <RecoveryChart key={range} />
       <div className="split">
         <section className="panel pad estimate">
-          <Glyph kind={Clock3} />
+          <div className="spread">
+            <Glyph kind={Clock3} />
+            <span className="opsLabel">Estimate · USD</span>
+          </div>
           <h2>Estimated support time</h2>
           <strong>{+hrs.toFixed(2)} hours</strong>
           <p>
@@ -812,6 +1242,15 @@ export function Impact() {
                 ["Verified in period", n],
                 ["Automatic recoveries", auto],
                 [
+                  "Human confirmations in period",
+                  s.cases.filter(
+                    (c) =>
+                      c.status === "Resolved" &&
+                      c.closed &&
+                      c.closed >= Date.now() / 1000 - range * 3600,
+                  ).length,
+                ],
+                [
                   "Mean recovery time",
                   n
                     ? Math.round(
@@ -824,7 +1263,9 @@ export function Impact() {
                   "Verified share of new cases",
                   recent.length
                     ? Math.round(
-                        (100 * recent.filter((c) => c.closed).length) /
+                        (100 *
+                          recent.filter((c) => c.status === "Verified")
+                            .length) /
                           recent.length,
                       ) + "%"
                     : "—",
@@ -834,10 +1275,10 @@ export function Impact() {
           </section>
           <section className="panel pad">
             <h2>Incidents by department</h2>
-            {departments.map((k) => {
-              const v = recent.filter((c) =>
-                c.targets.some((i) => s.devices[i].department === k),
-              ).length;
+            {departments.length > 0 && (
+              <small>Each incident counts once per affected department.</small>
+            )}
+            {departments.map(([k, v]) => {
               return (
                 <div key={k} className="compare">
                   <div className="spread">
@@ -865,36 +1306,52 @@ export function Settings({ logout }: { logout: () => void }) {
   const [level, choose] = useState(s.policy.level),
     [rate, cost] = useState(String(s.policy.rate)),
     [minutes, duration] = useState(String(s.policy.minutes));
+  const [filter, search] = useState("");
+  const events = s.audit
+    .slice(0, 100)
+    .filter((item) =>
+      [item.activity, item.ref, item.actor]
+        .join(" ")
+        .toLowerCase()
+        .includes(filter.trim().toLowerCase()),
+    );
   return (
     <>
       <Heading title="Settings" sub={s.org + " · " + s.role}>
         {!s.demo && <button onClick={logout}>Sign out</button>}
       </Heading>
       <div className="split">
-        <section className="panel pad">
-          <h2>Autonomy policy</h2>
+        <section className="panel pad policyPanel">
+          <div className="spread wrap">
+            <h2>Autonomy policy</h2>
+            <span className="opsLabel">Current · {s.policy.level}</span>
+          </div>
           <p>
             {s.demo
               ? "Changes apply only to the virtual fleet."
               : "Physical devices are observation only."}
           </p>
-          {[
-            "Observe only",
-            "Diagnose and recommend",
-            "Require approval for repairs",
-            "Automate reviewed low-risk repairs",
-            "Verify the first device before continuing",
-          ].map((v, i) => (
-            <label key={v} className="check">
-              <input
-                type="radio"
-                checked={level === i}
-                onChange={() => choose(i)}
-                disabled={!admin || (!s.demo && i > 1)}
-              />
-              {i} · {v}
-            </label>
-          ))}
+          <div role="radiogroup" aria-label="Autonomy level">
+            {[
+              "Observe only",
+              "Diagnose and recommend",
+              "Require approval for repairs",
+              "Automate reviewed low-risk repairs",
+              "Verify the first device before continuing",
+            ].map((v, i) => (
+              <label key={v} className="check">
+                <input
+                  type="radio"
+                  name="level"
+                  checked={level === i}
+                  onChange={() => choose(i)}
+                  disabled={!admin || (!s.demo && i > 1)}
+                />
+                <span className="opsLabel">0{i}</span>
+                {v}
+              </label>
+            ))}
+          </div>
           <h3>Cost assumptions</h3>
           <label>
             USD per technician hour
@@ -935,11 +1392,11 @@ export function Settings({ logout }: { logout: () => void }) {
           )}
         </section>
         <div className="stack">
-          <section className="panel pad">
+          <section className="panel pad safetyPanel">
             <h2>Emergency controls</h2>
             <p>
-              Stop new workflows and cancel queued approvals. Completed
-              transactions stay recorded.
+              Stop new checks and cancel queued repair approvals. Running checks
+              may finish. Remaining checks wait until operations resume.
             </p>
             {operate && (!s.policy.stop || admin) && (
               <button
@@ -969,8 +1426,21 @@ export function Settings({ logout }: { logout: () => void }) {
             </button>
           </section>
           <section className="panel pad">
-            <h2>Audit log</h2>
-            {s.audit.slice(0, 100).map((a) => (
+            <div className="spread wrap">
+              <h2>Audit log</h2>
+              <span className="opsLabel">
+                {events.length} of {Math.min(s.audit.length, 100)} recent
+              </span>
+            </div>
+            <input
+              className="auditSearch"
+              type="search"
+              aria-label="Filter audit entries"
+              placeholder="Filter by actor, action or reference"
+              value={filter}
+              onChange={(e) => search(e.target.value)}
+            />
+            {events.map((a) => (
               <div className="audit" key={a.id}>
                 <b>
                   {a.actor} · {a.activity}
@@ -981,6 +1451,7 @@ export function Settings({ logout }: { logout: () => void }) {
               </div>
             ))}
             {!s.audit.length && <p>New actions will appear here.</p>}
+            {!!s.audit.length && !events.length && <p>No matching entries.</p>}
           </section>
         </div>
       </div>

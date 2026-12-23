@@ -1,0 +1,672 @@
+/* Rhythm, light and interaction across the console */
+:root {
+  --edge: #302d41;
+  --halo: rgba(150, 105, 255, 0.19);
+  --rest: 320ms var(--ease);
+  --snap: cubic-bezier(0.18, 0.95, 0.32, 1.14);
+}
+.body {
+  background: radial-gradient(
+    ellipse 84% 390px at 42% -120px,
+    #21193975,
+    transparent
+  );
+  transition: margin-left var(--rest);
+}
+aside {
+  background: linear-gradient(150deg, #151321 -10%, #0e0f17 40%, #0d0e16);
+  transition: width var(--rest);
+  border-color: #242333;
+  overflow-x: hidden;
+}
+.brand {
+  color: #f7f4ff;
+  font-weight: 630;
+  gap: 10px;
+}
+.brand img {
+  filter: drop-shadow(0 0 9px #9561ff66);
+  transition: scale 0.36s var(--snap);
+}
+.brand:hover img {
+  scale: 1.14;
+}
+.nav {
+  position: relative;
+  color: #b3b5c9;
+}
+.nav svg,
+.arrow,
+.target > svg:last-child {
+  transition:
+    transform var(--rest),
+    color var(--rest);
+}
+.nav:hover svg,
+.caseRow:hover .arrow,
+.target:hover > svg:last-child {
+  transform: translateX(3px);
+  color: #d9cbff;
+}
+.nav.active {
+  background: linear-gradient(100deg, #7656df45, #7753df14);
+  box-shadow: inset 0 0 0 1px #9976ff24;
+  color: #dfd4ff;
+}
+.nav.active:before {
+  content: "";
+  position: absolute;
+  left: 0;
+  height: 46%;
+  width: 2px;
+  border-radius: 4px;
+  background: #c1a3ff;
+  box-shadow: 0 0 12px #ab7cff;
+}
+h4,
+.micro,
+.labState,
+.demoTag {
+  font: 11px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #a5a1bc;
+}
+.demoTag {
+  color: #c9b7ff;
+  font-size: 10px;
+}
+.lab {
+  position: relative;
+  overflow: hidden;
+}
+.lab:after {
+  content: "";
+  position: absolute;
+  width: 40%;
+  inset: 0 auto 0 -80%;
+  background: linear-gradient(90deg, transparent, #c2a3ff24, transparent);
+  transform: skewX(-28deg);
+  transition: translate 0.65s var(--ease);
+}
+.lab:hover:after {
+  translate: 520%;
+}
+.lab:hover:not(:disabled) {
+  background: #312448;
+}
+h1 {
+  font-weight: 560;
+  letter-spacing: -0.05em;
+  font-size: clamp(26px, 2.28vw, 38px);
+}
+h2 {
+  font-weight: 565;
+}
+.topbar {
+  border-color: #ffffff0d;
+}
+button.primary {
+  border-color: #b599ff82;
+  background: linear-gradient(180deg, #825aeb, #673bd8);
+  box-shadow:
+    0 3px 15px #6e39ef2e,
+    inset 0 1px #ffffff25;
+}
+button.primary:hover:not(:disabled) {
+  background: linear-gradient(#926af9, #7545e6);
+  box-shadow: 0 4px 24px #8357ff50;
+}
+button:active:not(:disabled) {
+  scale: 0.98;
+}
+button {
+  transition:
+    background 0.18s,
+    border-color 0.18s,
+    scale 0.25s var(--snap),
+    box-shadow 0.25s;
+}
+:where(.caseRow, .deviceRow, .target, .metric, .library button):focus-visible {
+  outline-offset: -3px;
+}
+main:focus {
+  outline: none;
+}
+.panel {
+  border-color: #2a2938;
+  box-shadow: inset 0 1px #ffffff03;
+}
+.metrics {
+  background: none;
+  border: 0;
+  padding: 5px 0 8px;
+  border-radius: 0;
+}
+.metric .label {
+  color: #c1c2d6;
+}
+.reading {
+  font-weight: 490;
+  font-variant-numeric: tabular-nums;
+}
+.metric:first-child,
+.metric:first-child:hover:not(:disabled) {
+  padding-left: 2px;
+}
+.metric .spark,
+.bars,
+.steps {
+  height: 26px;
+  opacity: 0.9;
+}
+.metric .bars i {
+  height: 92%;
+}
+.metric:hover .spark,
+.metric:hover .bars,
+.metric:hover .steps {
+  filter: drop-shadow(0 0 6px currentColor);
+}
+.live {
+  gap: 8px;
+  font: 11px var(--mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.topology {
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    #341c64 0%,
+    #181338 40%,
+    #100e21 71%,
+    #101019 98%
+  );
+  border-color: #392d55;
+}
+.topology:before {
+  background: radial-gradient(#bdabff38 0.65px, transparent 1px) center/16px
+    16px;
+  mask-image: radial-gradient(ellipse, black 16%, transparent 85%);
+}
+.topology header .row {
+  gap: 6px;
+}
+.topology header h2 {
+  overflow-wrap: anywhere;
+}
+.topology .universe {
+  min-height: clamp(286px, 25vw, 490px);
+}
+.topology .layer {
+  font-size: 12px;
+  padding: 6px 26px 6px 10px;
+  background-color: #201b32;
+  border-color: #3a324f;
+  color: #dad0fc;
+}
+.topology .fiber,
+.endpoint {
+  transition:
+    opacity 0.19s,
+    stroke 0.4s;
+}
+.topology .endpoint circle {
+  transition: fill 0.34s;
+}
+.topology .aperture {
+  filter: drop-shadow(0 0 5px #9655ff);
+}
+.topology header {
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-block: 7px;
+}
+@media (max-width: 680px) {
+  .map .location {
+    display: none;
+  }
+  .topology .layer {
+    font-size: 11px;
+  }
+  .topology header h2 {
+    font-size: 14px;
+  }
+  .topology header .row {
+    gap: 2px;
+  }
+}
+.overview {
+  border-radius: 18px;
+  position: relative;
+  isolation: isolate;
+}
+.overview:before {
+  content: "";
+  position: absolute;
+  inset: 5% 40% 5% 5%;
+  background: #461f981f;
+  box-shadow: 0 0 110px #5627c323;
+  z-index: -1;
+}
+.topology:not(.large) .map {
+  transform: none;
+}
+.topology footer {
+  font-size: 12px;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  padding: 8px;
+  text-align: center;
+}
+.topology footer i,
+.deviceGrid i {
+  box-shadow: 0 0 8px currentColor;
+}
+.zoomSite,
+.endpoint {
+  cursor: pointer;
+}
+.zoomSite:hover rect {
+  stroke: white;
+}
+.endpoint circle {
+  pointer-events: none;
+}
+.endpoint circle:last-child {
+  pointer-events: all;
+}
+.cap {
+  text-align: center;
+}
+.focusView {
+  padding: 0 var(--pad);
+  flex: 1;
+}
+.focusView > .spread {
+  color: #cac6df;
+  font-size: 12px;
+  padding-bottom: 12px;
+}
+.deviceGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  max-height: 51vh;
+  overflow: auto;
+}
+.deviceGrid button {
+  background: #1a162e;
+  border-color: #322c4f;
+  justify-content: flex-start;
+  text-align: left;
+  overflow-wrap: anywhere;
+  padding: 7px 9px;
+  font-size: 12px;
+}
+.deviceGrid button:hover:not(:disabled) {
+  background: #2c224e;
+  border-color: #8569d6;
+}
+.deviceGrid small {
+  font-size: 11px;
+  margin: 0;
+}
+.deviceGrid i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.attention .caseRow:hover {
+  background: linear-gradient(110deg, #31274866, transparent);
+}
+.attention .caseRow.compact b {
+  font-size: 14px;
+}
+.attention .caseRow .glyph {
+  align-self: center;
+}
+.attention .caseRow small {
+  margin-top: 5px;
+}
+.attention .caseRow .pill {
+  margin-top: 10px;
+}
+.attention header,
+.recoveries header {
+  background: #ffffff02;
+}
+.pill {
+  border-radius: 20px;
+  padding-inline: 9px;
+}
+.glyph {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, currentColor 16%, transparent),
+    color-mix(in srgb, currentColor 4%, transparent)
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
+}
+.empty svg {
+  color: #b497ff;
+  width: 32px;
+  height: 32px;
+  filter: drop-shadow(0 0 10px #8455ee);
+}
+.center {
+  background: radial-gradient(
+    ellipse farthest-side at 50% 42%,
+    #201636,
+    transparent 70%
+  );
+}
+.center form {
+  width: min(400px, 100%);
+  padding: 34px;
+  background: linear-gradient(140deg, #211b37, #12121d 45%);
+  border-color: #39314f;
+}
+.center form button {
+  width: 100%;
+  margin-top: 20px;
+}
+.center form img {
+  width: 49px;
+  filter: drop-shadow(0 0 12px #8a68ff80);
+}
+.skeleton {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  background: none;
+  color: #d1c9ee;
+}
+dialog,
+dialog header {
+  background: #13131e;
+}
+dialog[aria-label="Simulation lab"] {
+  width: min(790px, 95vw);
+  background:
+    radial-gradient(ellipse at top right, #2e214d, transparent 64%), #10101a;
+}
+.labGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.labGrid .target {
+  background: #141421;
+  border: 1px solid #302e42;
+  border-radius: 12px;
+  padding: 16px;
+  min-height: 100px;
+}
+.labGrid .target:hover:not(:disabled) {
+  border-color: #7658c4;
+  background: #211c39;
+}
+.labGrid .target:hover > svg {
+  color: #bcacff;
+}
+.labGrid .target small {
+  margin-top: 4px;
+}
+.labState {
+  display: flex;
+  gap: 12px;
+  margin: 12px 0 20px;
+  color: #c9b7ff;
+  flex-wrap: wrap;
+}
+.labState span + span {
+  border-left: 1px solid #585071;
+  padding-left: 12px;
+}
+.inside .match {
+  padding-inline: 10px;
+  border-radius: 7px;
+  border: 0;
+}
+.match.selected {
+  background: #2b2146;
+  color: #e2d7ff;
+}
+@media (min-width: 841px) {
+  .heading:has(.live) {
+    margin-bottom: 28px;
+  }
+  .metrics {
+    margin-bottom: 24px;
+  }
+  .overview {
+    grid-template-columns: minmax(0, 2.16fr) minmax(300px, 1fr);
+  }
+  .attention .caseRow {
+    padding-block: 18px;
+  }
+  .metric:first-child .bars {
+    right: 13%;
+  }
+}
+@media (max-width: 1200px) {
+  .deviceGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .topology footer {
+    gap: 14px;
+  }
+  .topology .universe {
+    min-height: 240px;
+  }
+}
+@media (max-width: 840px) {
+  .metrics {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 0;
+  }
+  .metric:first-child,
+  .metric:first-child:hover:not(:disabled) {
+    padding-left: 18px;
+  }
+  .topology .universe {
+    min-height: 42vw;
+  }
+  .attention .caseRow .pill {
+    margin-top: 0;
+  }
+}
+@media (max-width: 680px) {
+  .labGrid {
+    grid-template-columns: 1fr;
+  }
+  .labGrid .target {
+    min-height: auto;
+    padding: 11px;
+  }
+  .deviceGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .topology .universe {
+    min-height: 46vw;
+  }
+  .topology footer {
+    font-size: 10.5px;
+    gap: 6px 12px;
+  }
+  .metric:first-child,
+  .metric:first-child:hover:not(:disabled) {
+    padding-left: 12px;
+  }
+  .topology .zoomSite {
+    display: none;
+  }
+  .sites {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin: 0 14px 10px;
+  }
+  .sites button {
+    background: #19172b;
+    border-color: #393151;
+    font-size: 11.5px;
+    padding: 9px 3px;
+    overflow-wrap: anywhere;
+  }
+  .sites button svg {
+    width: 13px;
+    color: #bfa6ff;
+  }
+  .attention .caseRow .pill {
+    margin-top: 7px;
+  }
+  .center form {
+    min-width: 0;
+    padding: 22px;
+  }
+  .metric .spark,
+  .metric .steps,
+  .metric .bars {
+    height: 21px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .body main,
+  .focusView,
+  .center form,
+  dialog[open] {
+    animation: arrive 0.4s var(--ease);
+  }
+  dialog[open]::backdrop {
+    animation: veil 0.25s ease-out;
+  }
+  dialog[open] {
+    animation: openSheet 0.34s var(--snap);
+  }
+  .toast,
+  .numberFlip,
+  .pill {
+    animation: arrive 0.28s var(--ease);
+  }
+  .branches {
+    transform-origin: center;
+    animation: unfold 0.82s var(--ease);
+  }
+  .aperture {
+    animation: turn 1.18s var(--ease);
+  }
+  .wave {
+    animation: echo 1.2s var(--ease) forwards;
+  }
+  .trace {
+    stroke-dasharray: 9 100;
+    animation: flight 1.16s var(--ease) forwards;
+  }
+  .samplePulse {
+    animation-direction: reverse;
+    opacity: 0.45;
+    stroke-dasharray: 3 106;
+  }
+  .ink {
+    stroke-dasharray: 1;
+    animation: draw 0.75s var(--ease);
+  }
+  .skeleton img {
+    animation: breathe 1.5s ease-in-out infinite alternate;
+  }
+}
+.mapped {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 15px var(--pad);
+  border-top: 1px solid var(--edge);
+}
+.mapped button {
+  font: 12px var(--mono);
+  padding: 7px 10px;
+}
+.mapped button svg {
+  width: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wave,
+  .trace {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .topology .focusView {
+    animation: siteIn 0.42s var(--ease);
+  }
+}
+@keyframes siteIn {
+  from {
+    opacity: 0.05;
+    transform: scale(0.8);
+  }
+}
+@keyframes arrive {
+  from {
+    transform: translateY(7px);
+    opacity: 0.24;
+  }
+}
+@keyframes turn {
+  from {
+    opacity: 0;
+    transform: scale(0.55) rotate(-56deg);
+  }
+}
+@keyframes openSheet {
+  from {
+    opacity: 0.25;
+    transform: translateY(8px) scale(0.965);
+  }
+}
+@keyframes veil {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes unfold {
+  from {
+    transform: scale(0.78, 0.58);
+    opacity: 0.05;
+  }
+}
+@keyframes flight {
+  from {
+    stroke-dashoffset: 9;
+  }
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes echo {
+  to {
+    transform: scale(3.4);
+    opacity: 0;
+  }
+}
+@keyframes breathe {
+  from {
+    opacity: 0.45;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}

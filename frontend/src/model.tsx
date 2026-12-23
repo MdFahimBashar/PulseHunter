@@ -9,7 +9,7 @@ import {
   PackageOpen,
   AlarmClock,
   ChevronRight,
-  CircleCheck,
+  Radar,
   TriangleAlert,
   ArrowLeft,
   Search,
@@ -58,6 +58,8 @@ export type Device = {
   revoked?: boolean;
 };
 export type Incident = {
+  clearance?: string;
+  confirmedBy?: string;
   run?: string;
   id: string;
   number: number;
@@ -200,11 +202,26 @@ export const stamp = (time: number) =>
     hour12: false,
   });
 export function tone(state: string) {
-  return ["Verified", "Healthy", "Passed", "Online", "Proceed"].includes(state)
+  return [
+    "Resolved",
+    "Verified",
+    "Healthy",
+    "Passed",
+    "Online",
+    "Proceed",
+  ].includes(state)
     ? "green"
     : ["Escalated", "Failed", "Critical", "Hold", "At risk"].includes(state)
       ? "red"
-      : ["Approval", "Review", "Moderate", "High", "Degraded"].includes(state)
+      : [
+            "Unconfirmed",
+            "Awaiting verification",
+            "Approval",
+            "Review",
+            "Moderate",
+            "High",
+            "Degraded",
+          ].includes(state)
         ? "amber"
         : ["Offline", "Skipped", "Revoked"].includes(state)
           ? "gray"
@@ -302,7 +319,7 @@ export function Heading({
 export function Empty({ children }: { children: ReactNode }) {
   return (
     <div className="empty">
-      <CircleCheck />
+      <Radar />
       {children}
     </div>
   );
@@ -389,15 +406,21 @@ export function Facts({ rows }: { rows: [string, ReactNode][] }) {
 export function CaseRow({
   item: c,
   compact = false,
+  highlight,
 }: {
   item: Incident;
   compact?: boolean;
+  highlight?: (ids: string[]) => void;
 }) {
   const { s } = useApp();
   const p = s.catalog[c.kind];
   const resolved = c.status === "Verified";
   return (
     <button
+      onMouseEnter={() => highlight?.(c.targets)}
+      onMouseLeave={() => highlight?.([])}
+      onFocus={() => highlight?.(c.targets)}
+      onBlur={() => highlight?.([])}
       className={"caseRow " + (compact ? "compact" : "")}
       onClick={() => go("Incidents/" + c.id)}
     >
@@ -483,6 +506,7 @@ export function Spark({
     .join(" ");
   return (
     <svg
+      key={line}
       viewBox="0 0 100 32"
       className="spark"
       role="img"
@@ -495,6 +519,8 @@ export function Spark({
       <path d={line + " L100 32H0Z"} fill={color} opacity=".08" />
       <path
         d={line}
+        pathLength="1"
+        className="ink"
         stroke={color}
         strokeWidth="1.6"
         fill="none"
