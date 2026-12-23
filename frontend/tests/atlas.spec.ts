@@ -53,8 +53,9 @@ test("observer closure needs human confirmation and never inflates recoveries", 
   const code = await p.locator("pre").innerText();
   await btn(p, "Close").click();
   const enrollment = await p.request.post(org + "/api/enroll", {
-    data: { code, name: "PRINT-TEST" },
+    data: { code, name: "PRINT-" + randomUUID().slice(0, 8) },
   });
+  expect(enrollment.ok()).toBeTruthy();
   const { token } = await enrollment.json();
   for (const spooler of [false, true]) {
     const res = await p.request.post(org + "/api/reading", {

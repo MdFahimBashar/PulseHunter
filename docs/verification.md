@@ -22,7 +22,11 @@ Local measurements from 22 December 2026 cover the console at `09c5771`. The fir
 
 The CPU flag requires at least eight prior observations. It compares the newest percentage with the previous median plus the greater of ten percentage points or three scaled median absolute deviations. This is an investigation hint. Separate sustained-load detection requires three readings of at least 90% CPU or memory use. Storage headroom flags below 10% free. These thresholds are policy choices, not calibrated hardware failure forecasts.
 
-## Automated verification
+## Hosted verification
+
+[GitHub Actions on the integrated console](https://github.com/MdFahimBashar/PulseHunter/actions/runs/51275458004) passed 120 Python tests on Linux with PostgreSQL and Redis, including the service test unavailable locally. The Docker job also passed its end-to-end agent and CI gate checks. The separate [browser workflow](https://github.com/MdFahimBashar/PulseHunter/actions/workflows/console.yml) builds the frontend and runs the Playwright journeys in Chromium.
+
+## Local verification
 
 | Check | Observed locally |
 |---|---|

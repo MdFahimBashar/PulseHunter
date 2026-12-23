@@ -21,6 +21,7 @@ test("observer sign-in, enrollment, assignment and revocation from a fixture", a
   page: p,
 }) => {
   const origin = process.env.PH_TEST_ORG!;
+  const name = "TEST-" + randomUUID().slice(0, 8);
   await p.goto(origin);
   await p.getByLabel("Role key").fill(process.env.PH_TEST_ADMIN!);
   await button(p, "Sign in").click();
@@ -30,7 +31,7 @@ test("observer sign-in, enrollment, assignment and revocation from a fixture", a
   const code = await p.locator("pre").innerText();
   await button(p, "Close").click();
   const result = await p.request.post(origin + "/api/enroll", {
-    data: { name: "TEST-01", code },
+    data: { name, code },
   });
   expect(result.ok()).toBeTruthy();
   const { token } = await result.json();
@@ -48,10 +49,12 @@ test("observer sign-in, enrollment, assignment and revocation from a fixture", a
       },
     });
   expect((await send()).ok()).toBeTruthy();
-  await expect(p.getByText("Low free space")).toBeVisible();
+  await expect(
+    p.locator(".attention .caseRow").filter({ hasText: name }),
+  ).toContainText("Low free space");
   await p.getByRole("link", { name: "Devices", exact: true }).click();
   await expect(p.locator("h1")).toHaveText("Devices");
-  await p.getByText("TEST-01", { exact: true }).click();
+  await p.getByText(name, { exact: true }).click();
   await p.getByText("Location & department").click();
   await p.getByLabel("Location", { exact: true }).fill("Ottawa");
   await p.getByLabel("Department", { exact: true }).fill("Support");
