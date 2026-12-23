@@ -50,7 +50,8 @@ test("observer sign-in, enrollment, assignment and revocation from a fixture", a
   expect((await send()).ok()).toBeTruthy();
   await expect(p.getByText("Low free space")).toBeVisible();
   await p.getByRole("link", { name: "Devices", exact: true }).click();
-  await p.getByText("TEST-01").click();
+  await expect(p.locator("h1")).toHaveText("Devices");
+  await p.getByText("TEST-01", { exact: true }).click();
   await p.getByText("Location & department").click();
   await p.getByLabel("Location", { exact: true }).fill("Ottawa");
   await p.getByLabel("Department", { exact: true }).fill("Support");

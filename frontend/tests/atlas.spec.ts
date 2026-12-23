@@ -85,6 +85,7 @@ test("observer closure needs human confirmation and never inflates recoveries", 
   await p.getByRole("link", { name: "Overview", exact: true }).click();
   await expect(p.locator(".metric.green .reading")).toHaveText("0");
   await p.getByRole("link", { name: "Knowledge base" }).click();
+  await expect(p.locator("h1")).toHaveText("Knowledge base");
   await expect(p.getByText("No incidents in this view")).toBeVisible();
 });
 test("motion settles, including when users leave the atlas", async ({
